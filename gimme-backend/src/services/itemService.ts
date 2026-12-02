@@ -4,7 +4,7 @@ import { AppError } from '../errors/AppError.js'
 import { Item, type ItemDoc } from '../models/item.js'
 import { Wishlist } from '../models/wishlist.js'
 import type { CreateItemInput, UpdateItemInput } from '../validation/itemSchemas.js'
-import { deleteImage, type ImageSource, saveImage } from './imageService.js'
+import { deleteImage, type ImageSource, saveImage, type SavedImage } from './imageService.js'
 import { getMyWishlistDoc } from './wishlistService.js'
 
 export type ItemDto = {
@@ -13,6 +13,8 @@ export type ItemDto = {
   url: string | null
   /** Path on this API, e.g. `/images/66f…`; null = no photo (frontend shows the theme placeholder) */
   imagePath: string | null
+  /** Photo height / width (e.g. 1.25 = portrait); null when there's no photo */
+  imageAspect: number | null
   price: { amount: number, currency: string } | null
   note: string | null
   isReserved: boolean
@@ -26,6 +28,7 @@ const toDto = (item: ItemDoc): ItemDto => ({
   title: item.title,
   url: item.url ?? null,
   imagePath: item.imageId ? `/images/${item.imageId.toString()}` : null,
+  imageAspect: item.imageId ? item.imageAspect ?? null : null,
   price: item.price ? { amount: item.price.amount, currency: item.price.currency } : null,
   note: item.note ?? null,
   isReserved: item.reservation != null,
@@ -35,7 +38,15 @@ const toDto = (item: ItemDoc): ItemDto => ({
 
 const notFound = () => new AppError(404, 'Item not found')
 
-/** Image from the request: an uploaded/pasted file wins over `imageUrl` (the controller rejects sending both) */
+/** For when a write filtered by `reservation: null` matched nothing: reserved (409) or gone (404)? */
+const notFoundOrReserved = async (ownerId: string, itemId: string, action: 'changed' | 'deleted') => {
+  if (await Item.exists({ _id: itemId, ownerId })) {
+    return new AppError(409, `This item is reserved by a guest and can't be ${action}`)
+  }
+  return notFound()
+}
+
+/** Image from the request: an uploaded/pasted file wins over `imageUrl` (itemBody rejects sending both) */
 const pickImageSource = (file: Buffer | undefined, imageUrl: string | null | undefined): ImageSource | null => {
   if (file) {
     return { kind: 'file', buffer: file }
@@ -68,18 +79,19 @@ export const createItem = async (ownerId: string, input: CreateItemInput, file?:
     throw new AppError(409, `A wishlist can have at most ${ITEMS_PER_WISHLIST} items`)
   }
 
-  let imageId: Types.ObjectId | null = null
+  let image: SavedImage | null = null
   try {
     const source = pickImageSource(file, input.imageUrl)
     if (source) {
-      imageId = await saveImage(ownerId, source)
+      image = await saveImage(ownerId, source)
     }
     const item = await Item.create({
       wishlistId: wishlist._id,
       ownerId,
       title: input.title,
       url: input.url ?? null,
-      imageId,
+      imageId: image?.id ?? null,
+      imageAspect: image?.aspect ?? null,
       price: input.price ?? null,
       note: input.note ?? null,
     })
@@ -87,62 +99,74 @@ export const createItem = async (ownerId: string, input: CreateItemInput, file?:
   } catch (error) {
     // Give the slot back and drop the orphan image (bad image link, invalid file, DB error...)
     await Wishlist.updateOne({ _id: wishlist._id, itemCount: { $gt: 0 } }, { $inc: { itemCount: -1 } })
-    await deleteImage(imageId)
+    await deleteImage(image?.id)
     throw error
   }
 }
 
+/** Reserved items can't be changed at all (product rule); the check and the write are one atomic update */
 export const updateItem = async (
   ownerId: string,
   itemId: string,
   input: UpdateItemInput,
   file?: Buffer,
 ): Promise<ItemDto> => {
-  const item = await Item.findOne({ _id: itemId, ownerId })
-  if (!item) {
+  const current = await Item.findOne({ _id: itemId, ownerId }).select('imageId reservation').lean()
+  if (!current) {
     throw notFound()
   }
-
-  // Editing a reserved item is allowed (product rule); only deleting it is not
-  if (input.title !== undefined) item.title = input.title
-  if (input.url !== undefined) item.url = input.url
-  if (input.note !== undefined) item.note = input.note
-  if (input.price !== undefined) item.set('price', input.price)
-
-  const oldImageId = item.imageId
-  const source = pickImageSource(file, input.imageUrl)
-  let newImageId: Types.ObjectId | null = null
-
-  if (source) {
-    newImageId = await saveImage(ownerId, source)
-    item.imageId = newImageId
-  } else if (input.removeImage) {
-    item.imageId = null
+  // Fail fast, before downloading/processing a photo for nothing
+  if (current.reservation) {
+    throw await notFoundOrReserved(ownerId, itemId, 'changed')
   }
 
+  const changes: Record<string, unknown> = {}
+  if (input.title !== undefined) changes.title = input.title
+  if (input.url !== undefined) changes.url = input.url
+  if (input.note !== undefined) changes.note = input.note
+  if (input.price !== undefined) changes.price = input.price
+
+  const source = pickImageSource(file, input.imageUrl)
+  let newImage: SavedImage | null = null
+  if (source) {
+    newImage = await saveImage(ownerId, source)
+    changes.imageId = newImage.id
+    changes.imageAspect = newImage.aspect
+  } else if (input.removeImage) {
+    changes.imageId = null
+    changes.imageAspect = null
+  }
+
+  let updated: ItemDoc | null
   try {
-    await item.save()
+    // reservation: null again: a guest may have reserved it while the photo was being processed
+    updated = await Item.findOneAndUpdate(
+      { _id: itemId, ownerId, reservation: null },
+      { $set: changes },
+      { returnDocument: 'after', runValidators: true },
+    ).lean<ItemDoc>()
   } catch (error) {
-    await deleteImage(newImageId)
+    await deleteImage(newImage?.id)
     throw error
+  }
+  if (!updated) {
+    await deleteImage(newImage?.id)
+    throw await notFoundOrReserved(ownerId, itemId, 'changed')
   }
 
   // Old photo goes only after the item stopped pointing at it
-  if (oldImageId && (!item.imageId || !oldImageId.equals(item.imageId))) {
+  const oldImageId = current.imageId
+  if (oldImageId && (!updated.imageId || !oldImageId.equals(updated.imageId))) {
     await deleteImage(oldImageId)
   }
-  return toDto(item.toObject())
+  return toDto(updated)
 }
 
 export const deleteItem = async (ownerId: string, itemId: string) => {
   // reservation: null in the filter makes "is it reserved?" and the delete one atomic step
   const deleted = await Item.findOneAndDelete({ _id: itemId, ownerId, reservation: null })
-
   if (!deleted) {
-    if (await Item.exists({ _id: itemId, ownerId })) {
-      throw new AppError(409, 'This item is reserved by a guest and can\'t be deleted')
-    }
-    throw notFound()
+    throw await notFoundOrReserved(ownerId, itemId, 'deleted')
   }
 
   await Wishlist.updateOne({ _id: deleted.wishlistId, itemCount: { $gt: 0 } }, { $inc: { itemCount: -1 } })

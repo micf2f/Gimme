@@ -65,14 +65,14 @@ Requests go `routes/` → `controllers/` → `services/` → `models/`. Request 
 ### Items & images
 - Limits live in `src/config/limits.ts` (25 items per wishlist, lengths, image sizes). Item DTO never exposes `reservation`, only `isReserved`.
 - **25-item limit is race-safe:** `itemService.createItem` first does a conditional `$inc` on `wishlist.itemCount` (filter `itemCount < 25` or missing — old wishlists have no field), and gives the slot back if anything later fails. `deleteItem` decrements. Keep `itemCount` in sync whenever items are created/deleted.
-- Reserved items can't be deleted (`findOneAndDelete` with `reservation: null` → 409), but can be edited.
+- Reserved items can't be edited or deleted (product rule): both writes filter on `reservation: null` atomically → 409.
 - Price is `{ amount (integer minor units), currency (ISO 4217, from `Intl.supportedValuesOf`) }` or null.
-- Photos: `imageService.saveImage(ownerId, source)` takes a file buffer or a URL. URLs are **downloaded by the server** (shops that block hotlinking) through an SSRF guard: http(s) only, every resolved IP (and literal IPs, and each of ≤3 redirects) checked against private/loopback/link-local ranges, 10 s timeout, 5 MB cap. Everything goes through sharp: EXIF rotate, fit 1200×1200, WebP. Images are immutable (a new photo = new document; the old one is deleted after the item is saved), one per item at most. `images` is a separate collection so listing items never loads bytes.
+- Photos: `imageService.saveImage(ownerId, source)` takes a file buffer or a URL. URLs are **downloaded by the server** (shops that block hotlinking) through an SSRF guard: http(s) only, every resolved IP (and literal IPs, and each of ≤3 redirects) checked against private/loopback/link-local ranges, 10 s timeout, 5 MB cap. Everything goes through sharp: EXIF rotate, fit 1200×1200 (proportions kept), WebP; `saveImage` returns `{ id, aspect }` and the item stores `imageAspect` (height/width) so the frontend can reserve space. Images are immutable (a new photo = new document; the old one is deleted after the item is saved), one per item at most. `images` is a separate collection so listing items never loads bytes.
 
 ### Data
 - `users` — email (unique, lowercase; the only login identifier), nickname, passwordHash
   - `nickname` is a display name only ("Anna Meow's wishlist"): free format (spaces, any case, emoji), **not unique**, 2–30 chars after trimming and collapsing whitespace. Never look users up by nickname — guests reach a wishlist only through its share link.
 - `wishlists` — ownerId (indexed, not unique: multiple lists planned), title, shareSlug (unique nanoid), itemCount. One is created on register via `wishlistService.createDefaultWishlist`.
-- `items` — wishlistId, ownerId, title, url, imageId, price, note, reservation (`{ email, reservedAt, cancelTokenHash }` or null; filled in step 4). Index `{ wishlistId, createdAt: -1 }`.
-- `images` — ownerId, contentType, data (Buffer), size.
+- `items` — wishlistId, ownerId, title, url, imageId, imageAspect, price, note, reservation (`{ email, reservedAt, cancelTokenHash }` or null; filled in step 4). Index `{ wishlistId, createdAt: -1 }`.
+- `images` — ownerId, contentType, data (Buffer), size, width, height.
 - Account deletion is a hard delete (`userService.deleteAccount`): items → images → wishlists → tokens → user (user last so a retry can finish).

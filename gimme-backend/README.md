@@ -309,6 +309,7 @@ type Item = {
   title: string
   url: string | null          // link to the shop page
   imagePath: string | null    // e.g. "/images/66f1…" → <img src={API_URL + imagePath}>; null → show the theme placeholder
+  imageAspect: number | null  // photo height / width (1.25 = portrait). Reserve the space before the photo loads; null without a photo
   price: { amount: number, currency: string } | null
   note: string | null
   isReserved: boolean         // a guest reserved it; WHO is never sent
@@ -325,7 +326,7 @@ type Item = {
 | `url` | Optional, `http://` or `https://` only, max 2048. `""` or `null` = no link. |
 | `price` | Optional `{ amount, currency }`, both required together, or `null` for no price. `amount` is a **whole number of minor units** (cents): 12.99 USD → `1299`, 500 JPY → `500` (JPY has no cents; use `Intl.NumberFormat(…, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits` to know how many digits a currency has). 0 to 100 000 000. `currency` is any ISO 4217 code (`USD`, `EUR`, `UAH`…), case-insensitive. |
 | `note` | Optional, max **500** chars. `""` or `null` = no note. |
-| photo | Optional. One of the three ways below. Max **5 MB** original. JPG, PNG, WebP, GIF (first frame), AVIF. Stored shrunk to fit 1200×1200 as WebP, so the frontend can show every photo in the same frame with `object-fit`. |
+| photo | Optional. One of the three ways below. Max **5 MB** original. JPG, PNG, WebP, GIF (first frame), AVIF. Stored shrunk to fit 1200×1200 as WebP, keeping its proportions (returned as `imageAspect`). |
 
 ### Sending a photo
 
@@ -380,7 +381,7 @@ JSON or multipart (see above).
 
 ### `PATCH /wishlist/me/items/:itemId` 🔒 — edit
 
-Send only what changes. `null` (or `""`) clears `url`, `price`, `note`. `title` can't be cleared. Photo: send a new file or `imageUrl` to **replace** it, or `"removeImage": true` to remove it. Reserved items **can** be edited.
+Send only what changes. `null` (or `""`) clears `url`, `price`, `note`. `title` can't be cleared. Photo: send a new file or `imageUrl` to **replace** it, or `"removeImage": true` to remove it. **Reserved items can't be edited** (409).
 
 ```json
 { "price": null, "removeImage": true }
@@ -392,6 +393,7 @@ Send only what changes. `null` (or `""`) clears `url`, `price`, `note`. `title` 
 | 400 | Validation failed / photo error |
 | 401 | `"Not authenticated"` |
 | 404 | `"Item not found"` (also for someone else's item or a malformed id) |
+| 409 | `"This item is reserved by a guest and can't be changed"` |
 | 413 | Photo over 5 MB |
 
 ### `DELETE /wishlist/me/items/:itemId` 🔒
@@ -429,8 +431,8 @@ Public (guests will see photos too). Returns `image/webp` with `Cache-Control: i
 |---|---|
 | `users` | `email` (unique), `nickname`, `passwordHash` (hidden from queries by default), timestamps |
 | `wishlists` | `ownerId` → user, `title` ("My wishlist"), `shareSlug` (random 12-char id for the share link), `itemCount` (for the 25-item limit), timestamps. One is created on sign-up. |
-| `items` | `wishlistId`, `ownerId`, `title`, `url`, `imageId` → images, `price` `{ amount, currency }`, `note`, `reservation` `{ email, reservedAt, cancelTokenHash }` or null (step 4), timestamps |
-| `images` | `ownerId`, `contentType` (`image/webp`), `data` (bytes), `size`, timestamps. Never modified: a new photo is a new document. |
+| `items` | `wishlistId`, `ownerId`, `title`, `url`, `imageId` → images, `imageAspect`, `price` `{ amount, currency }`, `note`, `reservation` `{ email, reservedAt, cancelTokenHash }` or null (step 4), timestamps |
+| `images` | `ownerId`, `contentType` (`image/webp`), `data` (bytes), `size`, `width`, `height`, timestamps. Never modified: a new photo is a new document. |
 | `authtokens` | `type` (`refresh` / `password_reset`), `userId`, `tokenHash` (sha256, the token itself is never stored), `expiresAt` (MongoDB deletes expired rows automatically) |
 
 ## Roadmap
@@ -438,7 +440,7 @@ Public (guests will see photos too). Returns `image/webp` with `Cache-Control: i
 1. ✅ **Accounts:** register, login, sessions, password reset, nickname, delete account, auto-created wishlist
 2. ✅ **Items:** owner adds, edits and deletes items, with an optional photo (file, pasted screenshot or link). **Limit: 25 items per wishlist.**
 3. **Sharing:** public read-only `GET /share/:slug` (guests access a wishlist **only** by link).
-4. **Reservations (no guest accounts):** guest enters their email → gets a "confirm reservation" email (the item stays free until then; first confirm wins) → after confirming, a second email with a cancel link. **Limit: 3 reservations per email per wishlist.** Owner sees "reserved" but not by whom, and can't delete a reserved item.
+4. **Reservations (no guest accounts):** guest enters their email → gets a "confirm reservation" email (the item stays free until then; first confirm wins) → after confirming, a second email with a cancel link. **Limit: 3 reservations per email per wishlist.** Owner sees "reserved" but not by whom, and can't edit or delete a reserved item.
 5. **Tests:** automated API tests
 
 Ideas for later: email verification on sign-up, changing email, several wishlists per user, item priority / quantity / categories, manual drag-and-drop order, reading the photo from a product page link (og:image).

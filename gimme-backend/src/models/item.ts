@@ -61,6 +61,12 @@ const itemSchema = new mongoose.Schema({
     ref: 'Image',
     default: null,
   },
+  // Copied from the image (height / width) so listing items needs no image lookup.
+  // Photo/card views keep each photo's own proportions and reserve this space before it loads.
+  imageAspect: {
+    type: Number,
+    default: null,
+  },
   price: {
     type: priceSchema,
     default: null,

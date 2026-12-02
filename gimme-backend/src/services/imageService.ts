@@ -22,13 +22,14 @@ const OUTPUT_TYPE = 'image/webp'
  * Validates and normalises any photo: auto-rotates (phone EXIF), fits into IMAGE_MAX_SIDE, converts to WebP.
  * Anything sharp can't decode (PDF, HTML, broken file...) is rejected here, whatever its extension or MIME type said.
  */
-const processImage = async (input: Buffer): Promise<Buffer> => {
+const processImage = async (input: Buffer) => {
   try {
-    return await sharp(input, { failOn: 'error' })
+    const { data, info } = await sharp(input, { failOn: 'error' })
       .rotate()
       .resize({ width: IMAGE_MAX_SIDE, height: IMAGE_MAX_SIDE, fit: 'inside', withoutEnlargement: true })
       .webp({ quality: 80 })
-      .toBuffer()
+      .toBuffer({ resolveWithObject: true })
+    return { data, width: info.width, height: info.height }
   } catch {
     throw new AppError(400, 'This file is not a supported image (use JPG, PNG, WebP, GIF or AVIF)')
   }
@@ -192,12 +193,18 @@ const downloadImage = async (rawUrl: string): Promise<Buffer> => {
 
 // ---------- Storage ----------
 
-/** Turns any source into a stored WebP image and returns its id */
-export const saveImage = async (ownerId: Types.ObjectId | string, source: ImageSource): Promise<Types.ObjectId> => {
+export type SavedImage = {
+  id: Types.ObjectId
+  /** height / width of the stored photo: lets the frontend reserve the right space before it loads */
+  aspect: number
+}
+
+/** Turns any source into a stored WebP image */
+export const saveImage = async (ownerId: Types.ObjectId | string, source: ImageSource): Promise<SavedImage> => {
   const original = source.kind === 'file' ? source.buffer : await downloadImage(source.url)
-  const data = await processImage(original)
-  const image = await Image.create({ ownerId, contentType: OUTPUT_TYPE, data, size: data.length })
-  return image._id
+  const { data, width, height } = await processImage(original)
+  const image = await Image.create({ ownerId, contentType: OUTPUT_TYPE, data, size: data.length, width, height })
+  return { id: image._id, aspect: Math.round((height / width) * 1000) / 1000 }
 }
 
 export const getImage = async (id: string) => {
