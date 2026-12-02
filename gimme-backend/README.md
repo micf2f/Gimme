@@ -1,0 +1,333 @@
+# Gimme — backend
+
+REST API for **Gimme**, a wishlist app.
+
+- A **user** signs up and automatically gets an empty wishlist.
+- They add the gifts they want and share the list by a private link.
+- **Guests** don't need an account: they open the link, see the list, and reserve a gift so two people don't buy the same thing.
+- The owner sees *that* an item is reserved, but never *who* reserved it.
+
+> **Status:** step 1 of the roadmap is done: accounts, login, password reset, and auto-created wishlists. Items, sharing and reservations are next (see [Roadmap](#roadmap)).
+
+The frontend lives in [`../gimme-frontend`](../gimme-frontend).
+
+## Stack
+
+- Node.js + **TypeScript** (ES modules, `strict`)
+- **Express 5**
+- **MongoDB** + **Mongoose**
+- **zod** for request validation
+- **JWT** in httpOnly cookies, **bcrypt** for passwords
+- **nodemailer** for email (falls back to printing emails to the console in development)
+
+## Getting started
+
+Requires Node.js 20+ and a MongoDB instance (local or Atlas).
+
+```bash
+npm install
+cp .env.example .env     # then fill in the values
+npm run dev              # http://localhost:3000 (or your PORT)
+```
+
+| Script | What it does |
+|---|---|
+| `npm run dev` | Run `src/server.ts` with auto-reload (`tsx watch`). Restart manually after editing `.env`. |
+| `npm run typecheck` | Type-check without emitting |
+| `npm run lint` / `npm run lint:fix` | Check / auto-fix code style (same rules as the frontend, see [CODE_STYLE.md](CODE_STYLE.md)) |
+| `npm run build` | Compile to `dist/` |
+| `npm start` | Run the compiled build |
+
+### Environment variables
+
+Validated on startup. The server exits with a list of problems if any are missing or invalid.
+
+| Variable | Required | Description |
+|---|---|---|
+| `PORT` | no (5080) | HTTP port |
+| `TRUST_PROXY` | no (0) | Number of reverse proxies in front of the app: `0` locally, usually `1` on Render / Railway / behind Nginx. Needed so rate limiting sees real client IPs. Don't set it higher than the real number of proxies, or clients can fake their IP. |
+| `MONGODB_URI` | yes | MongoDB connection string |
+| `CLIENT_URL` | yes | Frontend origin. It's the only origin CORS allows, and it's used to build links in emails. |
+| `JWT_ACCESS_SECRET` | yes | ≥ 32 chars |
+| `JWT_REFRESH_SECRET` | yes | ≥ 32 chars |
+| `NODE_ENV` | no (`development`) | `production` makes cookies `Secure` (HTTPS only) |
+| `MAIL_FROM` | no | Sender, e.g. `Gimme <no-reply@gimme.app>` |
+| `SMTP_HOST` | no | If empty, emails are **printed to the server console**. Handy in dev for copying reset links. |
+| `SMTP_PORT` | no (587) | 465 = implicit TLS |
+| `SMTP_USER`, `SMTP_PASS` | no | SMTP credentials |
+
+## Project structure
+
+```
+src/
+  server.ts            entry: connect DB, start listening
+  app.ts               express app: CORS, JSON, cookies, routes, 404, error handler
+  config/              env.ts (validated env), db.ts
+  routes/              URL → middleware → controller
+  controllers/         HTTP in/out only (status codes, cookies)
+  services/            business logic, throws AppError
+  models/              Mongoose schemas
+  validation/          zod schemas for request bodies
+  middleware/          validateBody, requireUser, errorHandler
+  errors/AppError.ts   error with an HTTP status
+  mail/mailer.ts       SMTP or console mailer
+  utils/tokens.ts      JWT, random tokens, auth cookies
+```
+
+A request goes `route → validateBody → (requireUser) → controller → service → model`. Errors thrown anywhere end up in `errorHandler`, which turns them into the response.
+
+---
+
+# API reference (for the frontend)
+
+Base URL: `http://localhost:3000` (dev). All bodies are JSON.
+
+## How auth works
+
+Login state lives in **two httpOnly cookies** that the server sets and clears. JavaScript can't read them; the browser sends them automatically.
+
+| Cookie | Lifetime | Sent to | Purpose |
+|---|---|---|---|
+| `gimme_access` | 15 min | every path | Proves who you are on protected endpoints |
+| `gimme_refresh` | 30 days | `/user/*` only | Gets a new access cookie when the old one expires |
+
+Both cookies are `HttpOnly` and `SameSite=Lax`, plus `Secure` in production.
+
+**What the frontend must do:**
+
+1. **Send cookies on every request.** Use `fetch(url, { credentials: 'include' })`, or `withCredentials: true` in axios. Without this, nothing auth-related works.
+2. **On app start**, call `GET /user/me`. A `200` means logged in (and gives you the user). A `401` means try a refresh first (below), then treat the user as logged out.
+3. **When a protected call returns `401` with `"Not authenticated"`:** call `POST /user/refresh` **once**, then retry the original request. If the refresh also fails, the user is logged out, so send them to login. Don't retry in a loop.
+4. The frontend never stores tokens (no localStorage). The cookies are the session.
+
+## Response format
+
+```jsonc
+// success
+{ "data": { ... } }           // or { "message": "..." } for actions with nothing to return
+
+// error
+{ "message": "Human readable text" }
+
+// validation error (400)
+{
+  "message": "Validation failed",
+  "errors": {                   // field → list of messages, ready to show under inputs
+    "email": ["Invalid email address"],
+    "password": ["Password must be at least 8 characters"]
+  }
+}
+```
+
+The `User` object returned by the endpoints:
+
+```ts
+type User = {
+  id: string        // MongoDB id
+  email: string     // always lowercase
+  nickname: string  // display name
+}
+```
+
+The password (or its hash) is never returned.
+
+## Field rules
+
+| Field | Rules |
+|---|---|
+| `email` | Valid email, max **254** chars. Spaces trimmed, stored **lowercase**, so login is case-insensitive. Unique: one account per email. |
+| `password` | Min **8** characters, max **72 bytes**. That's 72 Latin letters, but fewer with emoji or non-Latin letters (emoji = 4 bytes, Cyrillic = 2). No complexity rules. |
+| `nickname` | Display name only ("Anna Meow's wishlist"). **2–30** characters, any characters (spaces, upper/lower case, emoji). Spaces around it are trimmed and repeated spaces inside collapse to one. **Not unique**, not used for login, and users can't be searched by it. |
+
+## Endpoints
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| POST | `/user` | — | Register |
+| POST | `/user/login` | — | Log in |
+| POST | `/user/refresh` | refresh cookie | Renew session |
+| POST | `/user/logout` | — | Log out |
+| POST | `/user/password/forgot` | — | Send password reset email |
+| POST | `/user/password/reset` | — | Set new password from email link |
+| GET | `/user/me` | ✅ | Current user |
+| PATCH | `/user/me` | ✅ | Change nickname |
+| DELETE | `/user/me` | ✅ | Delete account |
+| GET | `/wishlist/me` | ✅ | Current user's wishlist (share link slug) |
+| GET | `/health` | — | Liveness check |
+
+---
+
+### `POST /user` — register
+
+Creates the account and its empty wishlist, and logs the user in by setting the cookies.
+
+```json
+{ "email": "anna@mail.com", "nickname": "Anna Meow", "password": "secret123" }
+```
+
+| Status | Body |
+|---|---|
+| **201** | `{ "data": User }`, cookies set |
+| 400 | Validation failed (see field rules) |
+| 409 | `"Email is already registered"` |
+
+### `POST /user/login`
+
+Login is **by email only**.
+
+```json
+{ "email": "anna@mail.com", "password": "secret123" }
+```
+
+| Status | Body |
+|---|---|
+| **200** | `{ "data": User }`, cookies set |
+| 400 | Validation failed |
+| 401 | `"Invalid email or password"`. The message is the same whether the email doesn't exist or the password is wrong. |
+
+### `POST /user/refresh`
+
+No body. Uses the `gimme_refresh` cookie. Each refresh token works **once**: a successful call sets new cookies, and the old token stops working.
+
+| Status | Body |
+|---|---|
+| **200** | `{ "data": User }`, new cookies set |
+| 401 | `"Not authenticated"` (no cookie) or `"Session expired"` (unknown, used or expired token). Cookies are cleared. |
+
+### `POST /user/logout`
+
+No body. Always succeeds, even if already logged out. Revokes the refresh token and clears the cookies.
+
+| Status | Body |
+|---|---|
+| **200** | `{ "message": "Logged out" }` |
+
+### `POST /user/password/forgot`
+
+```json
+{ "email": "anna@mail.com" }
+```
+
+If the account exists, it gets an email with a link to `${CLIENT_URL}/reset-password?token=…`.
+
+- **Always** returns the same 200, whether the email is registered or not, so nobody can check which emails have accounts. Show a neutral message like "If this email is registered, we sent you a link".
+- The link is valid for **1 hour** and works **once**. Requesting another link cancels the previous one.
+- **Rate limit:** 5 requests per 15 minutes per IP. Then `429`.
+- In dev (no `SMTP_HOST`), the email and link are printed in the backend console.
+
+| Status | Body |
+|---|---|
+| **200** | `{ "message": "If this email is registered, a reset link has been sent" }` |
+| 400 | Validation failed |
+| 429 | `"Too many requests, try again later"`. The `RateLimit` response header says when to retry. |
+
+### `POST /user/password/reset`
+
+The frontend needs a **`/reset-password` page**. It reads `token` from the URL query and sends it with the new password.
+
+```json
+{ "token": "<token from the link>", "password": "newSecret123" }
+```
+
+On success the password changes and the user is **logged out on every device**, so send them to the login page.
+
+| Status | Body |
+|---|---|
+| **200** | `{ "message": "Password updated. Please log in again" }`, cookies cleared |
+| 400 | Validation failed (password rules), or `"Reset link is invalid or expired"` (wrong, used, replaced or older than 1 h) |
+
+### `GET /user/me` 🔒
+
+| Status | Body |
+|---|---|
+| **200** | `{ "data": User }` |
+| 401 | `"Not authenticated"`: no access cookie, or it expired. Try refresh. |
+| 404 | `"User not found"`: the account was deleted (e.g. from another device) |
+
+### `PATCH /user/me` 🔒 — change nickname
+
+Only `nickname` can be changed for now.
+
+```json
+{ "nickname": "Anna 🐱" }
+```
+
+| Status | Body |
+|---|---|
+| **200** | `{ "data": User }` (updated) |
+| 400 | Validation failed |
+| 401 | `"Not authenticated"` |
+| 404 | `"User not found"` |
+
+### `DELETE /user/me` 🔒 — delete account
+
+Asks for the password again as confirmation. Permanently deletes the user, their wishlist and all sessions. The same email can register again afterwards.
+
+```json
+{ "password": "secret123" }
+```
+
+| Status | Body |
+|---|---|
+| **200** | `{ "message": "Account deleted" }`, cookies cleared |
+| 400 | Validation failed |
+| 401 | `"Not authenticated"`: no session, so try refresh |
+| 403 | `"Wrong password"`: the session is fine, just show the error next to the password field |
+| 404 | `"User not found"` |
+
+### `GET /wishlist/me` 🔒
+
+The logged-in user's wishlist. Every account has one (created on sign-up, or on the fly if it's missing). Items will be added to this response in the next step.
+
+```ts
+type Wishlist = {
+  id: string
+  title: string       // "My wishlist"
+  shareSlug: string   // random 12 chars, e.g. "I68BfhgtCEKx"
+}
+```
+
+The guest share link is `${frontend origin}/share/${shareSlug}`. The guest page itself is coming in a later step.
+
+| Status | Body |
+|---|---|
+| **200** | `{ "data": Wishlist }` |
+| 401 | `"Not authenticated"` |
+
+### `GET /health`
+
+`200 { "status": "ok" }`
+
+### General errors
+
+| Status | When |
+|---|---|
+| 404 | Unknown route: `{ "message": "Not found" }` |
+| 409 | Duplicate value from a race (e.g. two simultaneous sign-ups with one email): `"email is already taken"` |
+| 500 | `{ "message": "Internal server error" }`. Details are only in the server log. |
+
+---
+
+## Data model (current)
+
+| Collection | Fields |
+|---|---|
+| `users` | `email` (unique), `nickname`, `passwordHash` (hidden from queries by default), timestamps |
+| `wishlists` | `ownerId` → user, `title` ("My wishlist"), `shareSlug` (random 12-char id for the share link), timestamps. One is created on sign-up. |
+| `authtokens` | `type` (`refresh` / `password_reset`), `userId`, `tokenHash` (sha256, the token itself is never stored), `expiresAt` (MongoDB deletes expired rows automatically) |
+
+## Roadmap
+
+1. ✅ **Accounts:** register, login, sessions, password reset, nickname, delete account, auto-created wishlist
+2. **Items:** owner adds, edits, deletes and reorders items. **Limit: 25 items per wishlist.**
+3. **Sharing:** public read-only `GET /share/:slug` (guests access a wishlist **only** by link). Regenerate the link, turn sharing on/off.
+4. **Guests & reservations:** guest verifies their email by magic link, then reserves or cancels. **Limit: 3 active reservations per guest.** Owner sees "reserved" but not by whom, and can't delete a reserved item.
+5. **Tests:** automated API tests
+
+Ideas for later: email verification on sign-up, changing email, several wishlists per user.
+
+## Deployment notes
+
+- Set `NODE_ENV=production` (cookies become `Secure`, so HTTPS is required).
+- The frontend and API must be on the **same site**, e.g. `gimme.app` + `api.gimme.app`, for `SameSite=Lax` cookies to be sent. Fully different domains would need `SameSite=None`.
+- Behind a reverse proxy (Nginx, Render, Railway…), set `TRUST_PROXY=1` (or the real number of proxies), so the rate limiter sees real client IPs instead of the proxy's.

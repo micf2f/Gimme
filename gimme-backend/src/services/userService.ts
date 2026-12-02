@@ -1,0 +1,174 @@
+import bcrypt from 'bcrypt'
+import type { Types } from 'mongoose'
+import { env } from '../config/env.js'
+import { AppError } from '../errors/AppError.js'
+import { mailer } from '../mail/mailer.js'
+import { passwordResetEmail } from '../mail/templates/passwordReset.js'
+import { AuthToken } from '../models/authToken.js'
+import { User, type UserDoc } from '../models/user.js'
+import type { LoginInput, RegisterInput, ResetPasswordInput, UpdateUserInput } from '../validation/userSchemas.js'
+import {
+  generateOpaqueToken,
+  hashToken,
+  PASSWORD_RESET_TTL_MS,
+  REFRESH_TTL_MS,
+  signAccessToken,
+} from '../utils/tokens.js'
+import { createDefaultWishlist, deleteWishlistsByOwner } from './wishlistService.js'
+
+const BCRYPT_ROUNDS = 12
+
+export type PublicUser = { id: string, email: string, nickname: string }
+export type AuthResult = { user: PublicUser, accessToken: string, refreshToken: string }
+
+const toPublicUser = (user: Pick<UserDoc, '_id' | 'email' | 'nickname'>): PublicUser => ({
+  id: user._id.toString(),
+  email: user.email,
+  nickname: user.nickname,
+})
+
+const issueTokens = async (userId: Types.ObjectId | string) => {
+  const refreshToken = generateOpaqueToken()
+  await AuthToken.create({
+    type: 'refresh',
+    userId,
+    tokenHash: hashToken(refreshToken),
+    expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
+  })
+  return { accessToken: signAccessToken(userId.toString()), refreshToken }
+}
+
+export const register = async ({ email, nickname, password }: RegisterInput): Promise<AuthResult> => {
+  if (await User.exists({ email })) {
+    throw new AppError(409, 'Email is already registered')
+  }
+
+  const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS)
+  const user = await User.create({ email, nickname, passwordHash })
+
+  try {
+    await createDefaultWishlist(user._id)
+  } catch (error) {
+    // Don't leave an account without its wishlist
+    await User.deleteOne({ _id: user._id })
+    throw error
+  }
+
+  return { user: toPublicUser(user), ...(await issueTokens(user._id)) }
+}
+
+export const login = async ({ email, password }: LoginInput): Promise<AuthResult> => {
+  const user = await User.findOne({ email }).select('+passwordHash')
+
+  // Same error for unknown email and wrong password, so accounts can't be probed
+  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    throw new AppError(401, 'Invalid email or password')
+  }
+
+  return { user: toPublicUser(user), ...(await issueTokens(user._id)) }
+}
+
+/** Swaps a valid refresh token for a new pair. Each refresh token works only once. */
+export const refresh = async (refreshToken: string | undefined): Promise<AuthResult> => {
+  if (!refreshToken) {
+    throw new AppError(401, 'Not authenticated')
+  }
+
+  const stored = await AuthToken.findOneAndDelete({ type: 'refresh', tokenHash: hashToken(refreshToken) })
+  if (!stored || stored.expiresAt.getTime() < Date.now()) {
+    throw new AppError(401, 'Session expired')
+  }
+
+  const user = await User.findById(stored.userId)
+  if (!user) {
+    throw new AppError(401, 'Session expired')
+  }
+
+  return { user: toPublicUser(user), ...(await issueTokens(user._id)) }
+}
+
+export const logout = async (refreshToken: string | undefined) => {
+  if (refreshToken) {
+    await AuthToken.deleteOne({ type: 'refresh', tokenHash: hashToken(refreshToken) })
+  }
+}
+
+/**
+ * Emails a one-time reset link if the account exists.
+ * Callers always get the same response, so this can't be used to check which emails are registered.
+ */
+export const requestPasswordReset = async (email: string) => {
+  const user = await User.findOne({ email })
+  if (!user) {
+    return
+  }
+
+  // Only the newest link works
+  await AuthToken.deleteMany({ type: 'password_reset', userId: user._id })
+
+  const token = generateOpaqueToken()
+  await AuthToken.create({
+    type: 'password_reset',
+    userId: user._id,
+    tokenHash: hashToken(token),
+    expiresAt: new Date(Date.now() + PASSWORD_RESET_TTL_MS),
+  })
+
+  const link = `${env.CLIENT_URL}/reset-password?token=${encodeURIComponent(token)}`
+
+  // Not awaited: response time stays the same whether or not the email exists
+  mailer.send({
+    to: user.email,
+    ...passwordResetEmail({ nickname: user.nickname, link, validFor: '1 hour' }),
+  }).catch(error => console.error('Failed to send password reset email:', error))
+}
+
+/** Sets a new password from a reset link and logs the user out on all devices. */
+export const resetPassword = async ({ token, password }: ResetPasswordInput) => {
+  const stored = await AuthToken.findOneAndDelete({ type: 'password_reset', tokenHash: hashToken(token) })
+  if (!stored || stored.expiresAt.getTime() < Date.now()) {
+    throw new AppError(400, 'Reset link is invalid or expired')
+  }
+
+  const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS)
+  const user = await User.findByIdAndUpdate(stored.userId, { passwordHash })
+  if (!user) {
+    throw new AppError(400, 'Reset link is invalid or expired')
+  }
+
+  // Old sessions might belong to whoever knew the old password
+  await AuthToken.deleteMany({ userId: user._id })
+}
+
+export const getUserById = async (id: string): Promise<PublicUser> => {
+  const user = await User.findById(id)
+  if (!user) {
+    throw new AppError(404, 'User not found')
+  }
+  return toPublicUser(user)
+}
+
+export const updateUser = async (id: string, { nickname }: UpdateUserInput): Promise<PublicUser> => {
+  const user = await User.findByIdAndUpdate(id, { nickname }, { new: true, runValidators: true })
+  if (!user) {
+    throw new AppError(404, 'User not found')
+  }
+  return toPublicUser(user)
+}
+
+/** Hard delete: wishlists, sessions, then the user, so email and nickname can be registered again. */
+export const deleteAccount = async (id: string, password: string) => {
+  const user = await User.findById(id).select('+passwordHash')
+  if (!user) {
+    throw new AppError(404, 'User not found')
+  }
+  if (!(await bcrypt.compare(password, user.passwordHash))) {
+    // 403, not 401: the session is fine, so the frontend must not treat this as "logged out"
+    throw new AppError(403, 'Wrong password')
+  }
+
+  // User goes last: if something fails midway, retrying finishes the cleanup
+  await deleteWishlistsByOwner(user._id)
+  await AuthToken.deleteMany({ userId: user._id })
+  await User.deleteOne({ _id: user._id })
+}

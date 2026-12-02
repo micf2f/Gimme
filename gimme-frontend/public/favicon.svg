@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>Gimme!</title>
+  <!-- tile -->
+  <rect width="64" height="64" rx="14" fill="#1c1b19"/>
+  <!-- bow -->
+  <g fill="none" stroke="#c9a25f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 23c-4-7-12-9-13.5-5S24 23 32 23Z"/>
+    <path d="M32 23c4-7 12-9 13.5-5S40 23 32 23Z"/>
+  </g>
+  <!-- lid -->
+  <rect x="12" y="24" width="40" height="10" rx="2.5" fill="#f3ede1"/>
+  <!-- box -->
+  <rect x="15" y="34" width="34" height="18" rx="2.5" fill="#e3d8c4"/>
+  <!-- ribbon -->
+  <rect x="29" y="24" width="6" height="28" fill="#c9a25f"/>
+  <circle cx="32" cy="23.5" r="3" fill="#c9a25f"/>
+</svg>

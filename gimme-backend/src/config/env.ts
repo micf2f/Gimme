@@ -1,0 +1,31 @@
+import 'dotenv/config'
+import { z } from 'zod'
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  PORT: z.coerce.number().int().positive().default(5080),
+  // Number of reverse proxies in front of the app (Render/Railway/Nginx = usually 1). 0 = no proxy.
+  // Lets Express read the real client IP (rate limiting). Never set it higher than the real number of proxies:
+  // clients could then fake their IP via X-Forwarded-For.
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  MONGODB_URI: z.string().min(1),
+  CLIENT_URL: z.string().min(1),
+  JWT_ACCESS_SECRET: z.string().min(32),
+  JWT_REFRESH_SECRET: z.string().min(32),
+  // Mail: without SMTP_HOST, emails are printed to the console (dev mode)
+  MAIL_FROM: z.string().default('Gimme <no-reply@gimme.local>'),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+})
+
+const parsed = envSchema.safeParse(process.env)
+
+if (!parsed.success) {
+  console.error('Invalid environment variables:', z.flattenError(parsed.error).fieldErrors)
+  process.exit(1)
+}
+
+export const env = parsed.data
+export const isProd = env.NODE_ENV === 'production'

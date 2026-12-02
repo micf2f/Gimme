@@ -1,0 +1,568 @@
+@import 'tailwindcss';
+
+/* ------------------------------------------------------------------
+ * Semantic design tokens.
+ * Each token becomes a utility: bg-bg, bg-surface, text-text, text-muted,
+ * text-accent, bg-accent, text-accent-contrast, border-border, text-danger,
+ * rounded-card, rounded-control, shadow-card, font-display, font-body.
+ * Font rule (all themes): font-display = logo, "My wishlist", item names; font-body = everything else (DM Sans, shared by all themes).
+ * Themes below only override these variables — components never hardcode colors.
+ * ------------------------------------------------------------------ */
+@theme {
+  --color-bg: #fff0f5;
+  --color-surface: #ffffff;
+  --color-surface-2: #ffe4ef;
+  --color-text: #4a1d3f;
+  --color-muted: #9d6b8c;
+  --color-accent: #ec4899;
+  --color-accent-contrast: #ffffff;
+  --color-border: #fbcfe8;
+  --color-danger: #dc2626;
+
+  /* Rose: square corners everywhere (polaroid style) */
+  --radius-card: 0;
+  --radius-control: 0;
+
+  --font-display: 'Pacifico', cursive;
+  --font-body: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+  /* Extra theme helpers (used via theme variants, e.g. burgundy:text-gold, burgundy:font-elegant) */
+  --color-gold: #d6b27c;
+  --font-elegant: 'Cormorant Garamond', ui-serif, Georgia, serif;
+}
+
+/* Tailwind inlines --shadow-* theme values at build time, so the card shadow
+ * lives in a plain runtime variable (--card-shadow) with its own utility. */
+@utility shadow-card {
+  box-shadow: var(--card-shadow);
+}
+
+/* Theme variants: `pink:…`, `mono:…`, `strict:…`, `neon:…`, `funny:…`, `forest:…`, `sky:…`, `burgundy:…` */
+@custom-variant pink (&:where([data-theme='pink'], [data-theme='pink'] *));
+@custom-variant mono (&:where([data-theme='mono'], [data-theme='mono'] *));
+@custom-variant strict (&:where([data-theme='strict'], [data-theme='strict'] *));
+@custom-variant neon (&:where([data-theme='neon'], [data-theme='neon'] *));
+@custom-variant funny (&:where([data-theme='funny'], [data-theme='funny'] *));
+@custom-variant forest (&:where([data-theme='forest'], [data-theme='forest'] *));
+@custom-variant sky (&:where([data-theme='sky'], [data-theme='sky'] *));
+@custom-variant burgundy (&:where([data-theme='burgundy'], [data-theme='burgundy'] *));
+
+/* 1. Rose (pink girly) — defaults above */
+:root,
+:root[data-theme='pink'] {
+  --card-shadow: 0 6px 20px -8px rgb(236 72 153 / 0.35);
+  color-scheme: light;
+}
+
+/* 2. Minimalistic (black & white with a gold accent) */
+:root[data-theme='mono'] {
+  color-scheme: light;
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-2: #f4f4f4;
+  --color-text: #111111;
+  --color-muted: #737373;
+  --color-accent: #a8844a;
+  --color-accent-contrast: #ffffff;
+  --color-border: #e5e5e5;
+  --radius-card: 0;
+  --radius-control: 0;
+  --card-shadow: none;
+  --font-display: 'DM Serif Display', ui-serif, Georgia, serif;
+  --font-body: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* 3. Midnight (dark strict) */
+:root[data-theme='strict'] {
+  color-scheme: dark;
+  --color-bg: #0f1115;
+  --color-surface: #171a21;
+  --color-surface-2: #20242d;
+  --color-text: #e6e8ec;
+  --color-muted: #8b93a3;
+  --color-accent: #7aa2d6;
+  --color-accent-contrast: #0f1115;
+  --color-border: #2a2f3a;
+  --color-danger: #f87171;
+  --radius-card: 0.375rem;
+  --radius-control: 0.375rem;
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+  --font-display: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* 4. Neon (dark neon, gender-neutral) */
+:root[data-theme='neon'] {
+  color-scheme: dark;
+  --color-bg: #0b0b14;
+  --color-surface: #12121f;
+  --color-surface-2: #1b1b2e;
+  --color-text: #e8e8ff;
+  --color-muted: #8f8fb8;
+  --color-accent: #22d3ee;
+  --color-accent-contrast: #0b0b14;
+  --color-border: #2c2c4a;
+  --color-danger: #fb7185;
+  /* square everywhere, matching its square wish cards */
+  --radius-card: 0;
+  --radius-control: 0;
+  --card-shadow: 0 0 0 1px rgb(34 211 238 / 0.15), 0 0 24px -6px rgb(168 85 247 / 0.45);
+  --font-display: 'Orbitron', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* 5. Confetti (coloured funny) */
+:root[data-theme='funny'] {
+  color-scheme: light;
+  --color-bg: #fffbea;
+  --color-surface: #ffffff;
+  --color-surface-2: #fff1b8;
+  --color-text: #2b2350;
+  --color-muted: #6b5f9a;
+  --color-accent: #ef4623;
+  --color-accent-contrast: #ffffff;
+  --color-border: #2b2350;
+  --radius-card: 1.25rem;
+  --radius-control: 1rem;
+  --card-shadow: 4px 4px 0 0 #2b2350;
+  --font-display: 'Fredoka', ui-rounded, system-ui, sans-serif;
+  --font-body: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* 6. Matcha (matcha green, cream & beige, MOYA mood) */
+:root[data-theme='forest'] {
+  color-scheme: light;
+  --color-bg: #ece4d6;
+  --color-surface: #e4d9c6;
+  --color-surface-2: #d9ccb5;
+  --color-text: #34372a;
+  --color-muted: #7b7663;
+  --color-accent: #4d5a3c;
+  --color-accent-contrast: #f1ebdf;
+  --color-border: #d3c6ae;
+  --color-danger: #a3361f;
+  --radius-card: 0.875rem;
+  --radius-control: 0.625rem;
+  --card-shadow: 0 10px 24px -18px rgb(60 50 30 / 0.4);
+  --font-display: 'Marcellus', ui-serif, Georgia, serif;
+  --font-body: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* 7. Cloudy (sky blue with clouds) */
+:root[data-theme='sky'] {
+  color-scheme: light;
+  --color-bg: #cfe8f9;
+  --color-surface: #ffffff;
+  --color-surface-2: #eaf5fd;
+  --color-text: #1f3a52;
+  --color-muted: #6a8aa5;
+  --color-accent: #2f8fd8;
+  --color-accent-contrast: #ffffff;
+  --color-border: #c4dff2;
+  --radius-card: 1.25rem;
+  --radius-control: 9999px;
+  --card-shadow: 0 12px 26px -16px rgb(40 110 170 / 0.45);
+  --font-display: 'Fuzzy Bubbles', ui-rounded, system-ui, sans-serif;
+  --font-body: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* 8. Burgundy — "rose gold wine bar": deep bordeaux page, wine-red cards framed by
+ * champagne-gold hairlines, blush-rose accents, gold buttons. Script font (Great Vibes) only
+ * for the logo and big headings; item names use an italic serif (font-elegant) for legibility. */
+:root[data-theme='burgundy'] {
+  color-scheme: dark;
+  --color-bg: #1a050c;
+  --color-surface: #33101c;
+  --color-surface-2: #431727;
+  --color-text: #f7e9e1;
+  --color-muted: #cba2aa;
+  --color-accent: #edb9c4;
+  --color-accent-contrast: #2a0812;
+  --color-border: rgb(214 178 124 / 0.28);
+  --color-danger: #ff9aa8;
+  --color-gold: #d6b27c;
+  --radius-card: 0.375rem;
+  --radius-control: 0.375rem;
+  --card-shadow: 0 0 0 1px rgb(214 178 124 / 0.12), 0 22px 44px -24px rgb(0 0 0 / 0.85), inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --font-display: 'Great Vibes', cursive;
+  --font-body: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* ------------------------------------------------------------------
+ * Base
+ * ------------------------------------------------------------------ */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* ------------------------------------------------------------------
+ * Fixed decorative background layer (see Layout.tsx)
+ * ------------------------------------------------------------------ */
+.app-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+[data-theme='pink'] .app-bg {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M30 40c-5-8-18-4-16 5 1 7 16 16 16 16s15-9 16-16c2-9-11-13-16-5z' fill='%23f9a8d4' fill-opacity='.35'/%3E%3Cpath d='M88 92c-3-5-11-2.5-10 3 .6 4.5 10 10 10 10s9.4-5.5 10-10c1-5.5-7-8-10-3z' fill='%23f472b6' fill-opacity='.22'/%3E%3C/svg%3E");
+}
+
+[data-theme='strict'] .app-bg {
+  background-image: linear-gradient(180deg, #151922 0%, #0f1115 45%);
+}
+
+[data-theme='neon'] .app-bg {
+  /* flat dark with outlined cyan/violet lightning bolts, no gradients */
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27160%27%20height%3D%27160%27%20viewBox%3D%270%200%20160%20160%27%3E%3Cg%20opacity%3D%27.35%27%3E%3Cpath%20transform%3D%27translate(30%2034)%20rotate(-10)%20scale(1.2)%27%20d%3D%27M2%20-10L-6%202H0L-2%2010L6%20-2H0Z%27%20fill%3D%27none%27%20stroke%3D%27%2322d3ee%27%20stroke-width%3D%271.3%27%20stroke-linejoin%3D%27round%27%2F%3E%3Cpath%20transform%3D%27translate(118%2050)%20rotate(15)%20scale(0.9)%27%20d%3D%27M2%20-10L-6%202H0L-2%2010L6%20-2H0Z%27%20fill%3D%27none%27%20stroke%3D%27%23a855f7%27%20stroke-width%3D%271.3%27%20stroke-linejoin%3D%27round%27%2F%3E%3Cpath%20transform%3D%27translate(70%20118)%20rotate(5)%20scale(1)%27%20d%3D%27M2%20-10L-6%202H0L-2%2010L6%20-2H0Z%27%20fill%3D%27none%27%20stroke%3D%27%23a855f7%27%20stroke-width%3D%271.3%27%20stroke-linejoin%3D%27round%27%2F%3E%3Cpath%20transform%3D%27translate(140%20140)%20rotate(-20)%20scale(0.7)%27%20d%3D%27M2%20-10L-6%202H0L-2%2010L6%20-2H0Z%27%20fill%3D%27none%27%20stroke%3D%27%2322d3ee%27%20stroke-width%3D%271.3%27%20stroke-linejoin%3D%27round%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+}
+
+[data-theme='funny'] .app-bg {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Ccircle cx='20' cy='24' r='6' fill='%23ef4623' fill-opacity='.45'/%3E%3Crect x='110' y='18' width='14' height='6' rx='3' transform='rotate(30 117 21)' fill='%233bceac' fill-opacity='.5'/%3E%3Ccircle cx='130' cy='120' r='5' fill='%238e6cf1' fill-opacity='.45'/%3E%3Crect x='40' y='110' width='16' height='6' rx='3' transform='rotate(-25 48 113)' fill='%23ffd23f' fill-opacity='.7'/%3E%3Cpath d='M80 60l4 8 8 1-6 6 2 8-8-4-8 4 2-8-6-6 8-1z' fill='%23ffd23f' fill-opacity='.55'/%3E%3C/svg%3E");
+}
+
+[data-theme='forest'] .app-bg {
+  /* flat cream with sparse line-art leaf sprigs (matcha / MOYA mood), no gradients */
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27340%27%20height%3D%27340%27%20viewBox%3D%270%200%20340%20340%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%234d5a3c%27%20stroke-width%3D%271.1%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%20opacity%3D%27.16%27%3E%3Cg%20transform%3D%27translate(80%20170)%20rotate(20)%27%3E%3Cpath%20d%3D%27M0%200Q16.8%20-70%200%20-140%27%2F%3E%3Cg%20transform%3D%27translate(5.8%20-30.8)%20rotate(52)%27%3E%3Cpath%20d%3D%27M0%200C15.8%20-12.3%2011.9%20-34.2%200%20-43.9C-11.9%20-34.2%20-15.8%20-12.3%200%200Z%27%2F%3E%3Cpath%20d%3D%27M0%20-1.8Q1.9%20-22%200%20-39.5%27%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(7.8%20-51)%20rotate(-52)%27%3E%3Cpath%20d%3D%27M0%200C14.9%20-11.6%2011.2%20-32.4%200%20-41.5C-11.2%20-32.4%20-14.9%20-11.6%200%200Z%27%2F%3E%3Cpath%20d%3D%27M0%20-1.7Q1.8%20-20.7%200%20-37.3%27%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(8.4%20-71.1)%20rotate(52)%27%3E%3Cpath%20d%3D%27M0%200C14.1%20-10.9%2010.5%20-30.5%200%20-39.1C-10.5%20-30.5%20-14.1%20-10.9%200%200Z%27%2F%3E%3Cpath%20d%3D%27M0%20-1.6Q1.7%20-19.5%200%20-35.2%27%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(7.6%20-91.3)%20rotate(-52)%27%3E%3Cpath%20d%3D%27M0%200C13.2%20-10.3%209.9%20-28.6%200%20-36.6C-9.9%20-28.6%20-13.2%20-10.3%200%200Z%27%2F%3E%3Cpath%20d%3D%27M0%20-1.5Q1.6%20-18.3%200%20-33%27%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(5.5%20-111.4)%20rotate(52)%27%3E%3Cpath%20d%3D%27M0%200C12.3%20-9.6%209.2%20-26.7%200%20-34.2C-9.2%20-26.7%20-12.3%20-9.6%200%200Z%27%2F%3E%3Cpath%20d%3D%27M0%20-1.4Q1.5%20-17.1%200%20-30.8%27%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(0%20-140)%27%3E%3Cpath%20d%3D%27M0%200C10.1%20-7.8%207.6%20-21.8%200%20-28C-7.6%20-21.8%20-10.1%20-7.8%200%200Z%27%2F%3E%3Cpath%20d%3D%27M0%20-1.1Q1.2%20-14%200%20-25.2%27%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(255%20320)%20rotate(-35)%27%3E%3Cpath%20d%3D%27M0%200Q13.2%20-55%200%20-110%27%2F%3E%3Cg%20transform%3D%27translate(4.5%20-24.2)%20rotate(52)%27%3E%3Cpath%20d%3D%27M0%200C12.4%20-9.7%209.3%20-26.9%200%20-34.5C-9.3%20-26.9%20-12.4%20-9.7%200%200Z%27%2F%3E%3Cpath%20d%3D%27M0%20-1.4Q1.5%20-17.2%200%20-31%27%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(6.3%20-44)%20rotate(-52)%27%3E%3Cpath%20d%3D%27M0%200C11.6%20-9%208.7%20-25.1%200%20-32.1C-8.7%20-25.1%20-11.6%20-9%200%200Z%27%2F%3E%3Cpath%20d%3D%27M0%20-1.3Q1.4%20-16.1%200%20-28.9%27%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(6.4%20-63.8)%20rotate(52)%27%3E%3Cpath%20d%3D%27M0%200C10.7%20-8.3%208%20-23.2%200%20-29.7C-8%20-23.2%20-10.7%20-8.3%200%200Z%27%2F%3E%3Cpath%20d%3D%27M0%20-1.2Q1.3%20-14.9%200%20-26.8%27%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(4.8%20-83.6)%20rotate(-52)%27%3E%3Cpath%20d%3D%27M0%200C9.9%20-7.7%207.4%20-21.3%200%20-27.4C-7.4%20-21.3%20-9.9%20-7.7%200%200Z%27%2F%3E%3Cpath%20d%3D%27M0%20-1.1Q1.2%20-13.7%200%20-24.6%27%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(0%20-110)%27%3E%3Cpath%20d%3D%27M0%200C7.9%20-6.2%205.9%20-17.2%200%20-22C-5.9%20-17.2%20-7.9%20-6.2%200%200Z%27%2F%3E%3Cpath%20d%3D%27M0%20-0.9Q1%20-11%200%20-19.8%27%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(270%20110)%20rotate(60)%27%3E%3Cpath%20d%3D%27M0%200Q8.4%20-35%200%20-70%27%2F%3E%3Cg%20transform%3D%27translate(2.9%20-15.4)%20rotate(52)%27%3E%3Cpath%20d%3D%27M0%200C7.9%20-6.1%205.9%20-17.1%200%20-22C-5.9%20-17.1%20-7.9%20-6.1%200%200Z%27%2F%3E%3Cpath%20d%3D%27M0%20-0.9Q0.9%20-11%200%20-19.8%27%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(4.2%20-32.2)%20rotate(-52)%27%3E%3Cpath%20d%3D%27M0%200C7.2%20-5.6%205.4%20-15.6%200%20-19.9C-5.4%20-15.6%20-7.2%20-5.6%200%200Z%27%2F%3E%3Cpath%20d%3D%27M0%20-0.8Q0.9%20-10%200%20-17.9%27%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(3.5%20-49)%20rotate(52)%27%3E%3Cpath%20d%3D%27M0%200C6.5%20-5%204.8%20-14%200%20-17.9C-4.8%20-14%20-6.5%20-5%200%200Z%27%2F%3E%3Cpath%20d%3D%27M0%20-0.7Q0.8%20-9%200%20-16.1%27%2F%3E%3C%2Fg%3E%3Cg%20transform%3D%27translate(0%20-70)%27%3E%3Cpath%20d%3D%27M0%200C5%20-3.9%203.8%20-10.9%200%20-14C-3.8%20-10.9%20-5%20-3.9%200%200Z%27%2F%3E%3Cpath%20d%3D%27M0%20-0.6Q0.6%20-7%200%20-12.6%27%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+}
+
+[data-theme='sky'] .app-bg {
+  /* flat sky blue with tiled puffy clouds, no gradients */
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27360%27%20height%3D%27260%27%20viewBox%3D%270%200%20360%20260%27%3E%3Cg%20fill%3D%27%23ffffff%27%20opacity%3D%270.85%27%3E%3Crect%20x%3D%2724%27%20y%3D%2756.2%27%20width%3D%2787.4%27%20height%3D%2727.6%27%20rx%3D%2713.8%27%2F%3E%3Ccircle%20cx%3D%2744.7%27%20cy%3D%2753.9%27%20r%3D%2715%27%2F%3E%3Ccircle%20cx%3D%2767.7%27%20cy%3D%2744.7%27%20r%3D%2720.7%27%2F%3E%3Ccircle%20cx%3D%2790.7%27%20cy%3D%2755.1%27%20r%3D%2713.8%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%23ffffff%27%20opacity%3D%270.7%27%3E%3Crect%20x%3D%27215%27%20y%3D%27110.4%27%20width%3D%2760.8%27%20height%3D%2719.2%27%20rx%3D%279.6%27%2F%3E%3Ccircle%20cx%3D%27229.4%27%20cy%3D%27108.8%27%20r%3D%2710.4%27%2F%3E%3Ccircle%20cx%3D%27245.4%27%20cy%3D%27102.4%27%20r%3D%2714.4%27%2F%3E%3Ccircle%20cx%3D%27261.4%27%20cy%3D%27109.6%27%20r%3D%279.6%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%23ffffff%27%20opacity%3D%270.75%27%3E%3Crect%20x%3D%27110%27%20y%3D%27203.6%27%20width%3D%2772.2%27%20height%3D%2722.8%27%20rx%3D%2711.4%27%2F%3E%3Ccircle%20cx%3D%27127.1%27%20cy%3D%27201.7%27%20r%3D%2712.4%27%2F%3E%3Ccircle%20cx%3D%27146.1%27%20cy%3D%27194.1%27%20r%3D%2717.1%27%2F%3E%3Ccircle%20cx%3D%27165.1%27%20cy%3D%27202.7%27%20r%3D%2711.4%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%23ffffff%27%20opacity%3D%270.6%27%3E%3Crect%20x%3D%27290%27%20y%3D%27232%27%20width%3D%2738%27%20height%3D%2712%27%20rx%3D%276%27%2F%3E%3Ccircle%20cx%3D%27299%27%20cy%3D%27231%27%20r%3D%276.5%27%2F%3E%3Ccircle%20cx%3D%27309%27%20cy%3D%27227%27%20r%3D%279%27%2F%3E%3Ccircle%20cx%3D%27319%27%20cy%3D%27231.5%27%20r%3D%276%27%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%27%23ffffff%27%20opacity%3D%270.55%27%3E%3Crect%20x%3D%27250%27%20y%3D%2734.6%27%20width%3D%2734.2%27%20height%3D%2710.8%27%20rx%3D%275.4%27%2F%3E%3Ccircle%20cx%3D%27258.1%27%20cy%3D%2733.7%27%20r%3D%275.9%27%2F%3E%3Ccircle%20cx%3D%27267.1%27%20cy%3D%2730.1%27%20r%3D%278.1%27%2F%3E%3Ccircle%20cx%3D%27276.1%27%20cy%3D%2734.2%27%20r%3D%275.4%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+}
+
+[data-theme='burgundy'] .app-bg {
+  /* deep bordeaux with a soft wine glow from the top and sparse champagne-gold / rose sparkles */
+  background-image:
+    radial-gradient(120% 70% at 50% -10%, rgb(122 22 52 / 0.55), transparent 65%),
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'240'%20height%3D'240'%20viewBox%3D'0%200%20240%20240'%3E%3Cpath%20transform%3D'translate(38%2046)%20scale(1.2)'%20opacity%3D'0.38'%20fill%3D'%23d6b27c'%20d%3D'M0%20-6Q0.9%20-0.9%206%200Q0.9%200.9%200%206Q-0.9%200.9%20-6%200Q-0.9%20-0.9%200%20-6Z'%2F%3E%3Cpath%20transform%3D'translate(176%2030)%20scale(0.6)'%20opacity%3D'0.3'%20fill%3D'%23edb9c4'%20d%3D'M0%20-6Q0.9%20-0.9%206%200Q0.9%200.9%200%206Q-0.9%200.9%20-6%200Q-0.9%20-0.9%200%20-6Z'%2F%3E%3Cpath%20transform%3D'translate(132%20128)%20scale(0.9)'%20opacity%3D'0.26'%20fill%3D'%23d6b27c'%20d%3D'M0%20-6Q0.9%20-0.9%206%200Q0.9%200.9%200%206Q-0.9%200.9%20-6%200Q-0.9%20-0.9%200%20-6Z'%2F%3E%3Cpath%20transform%3D'translate(28%20190)%20scale(0.55)'%20opacity%3D'0.26'%20fill%3D'%23edb9c4'%20d%3D'M0%20-6Q0.9%20-0.9%206%200Q0.9%200.9%200%206Q-0.9%200.9%20-6%200Q-0.9%20-0.9%200%20-6Z'%2F%3E%3Cpath%20transform%3D'translate(206%20198)%20scale(0.8)'%20opacity%3D'0.3'%20fill%3D'%23d6b27c'%20d%3D'M0%20-6Q0.9%20-0.9%206%200Q0.9%200.9%200%206Q-0.9%200.9%20-6%200Q-0.9%20-0.9%200%20-6Z'%2F%3E%3Cpath%20transform%3D'translate(96%2072)%20scale(0.35)'%20opacity%3D'0.3'%20fill%3D'%23f7e9e1'%20d%3D'M0%20-6Q0.9%20-0.9%206%200Q0.9%200.9%200%206Q-0.9%200.9%20-6%200Q-0.9%20-0.9%200%20-6Z'%2F%3E%3C%2Fsvg%3E");
+}
+
+/* ------------------------------------------------------------------
+ * Theme signature details on wish cards.
+ * Hooks: .wish-card (with data-view = photo | card | list), .wish-photo, .wish-body
+ * (WishItem.tsx and the Preview collage). Plain CSS on purpose: these are decorations
+ * (pseudo-elements, animations) that would be unreadable as utility classes.
+ * ------------------------------------------------------------------ */
+
+/* Neon — sharp wish cards locked in by targeting brackets; faint scan lines on photos
+   (wish items only: buttons, inputs, dialogs keep the theme's normal corners) */
+/* Brackets stay INSIDE the card: the wishlist is a CSS multi-column layout, which clips anything
+   sticking out at a column's top and moves anything sticking out at the bottom into the next column */
+[data-theme='neon'] .wish-card {
+  border-radius: 0;
+  border-color: transparent;
+  box-shadow: none;
+}
+[data-theme='neon'] .wish-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.75;
+  transition: inset 0.25s ease, opacity 0.25s ease;
+  background:
+    linear-gradient(#22d3ee, #22d3ee) 0 0 / 16px 2px,
+    linear-gradient(#22d3ee, #22d3ee) 0 0 / 2px 16px,
+    linear-gradient(#22d3ee, #22d3ee) 100% 0 / 16px 2px,
+    linear-gradient(#22d3ee, #22d3ee) 100% 0 / 2px 16px,
+    linear-gradient(#a855f7, #a855f7) 0 100% / 16px 2px,
+    linear-gradient(#a855f7, #a855f7) 0 100% / 2px 16px,
+    linear-gradient(#a855f7, #a855f7) 100% 100% / 16px 2px,
+    linear-gradient(#a855f7, #a855f7) 100% 100% / 2px 16px;
+  background-repeat: no-repeat;
+}
+/* "lock on": brackets close in on the item */
+[data-theme='neon'] .wish-card:hover::before {
+  inset: 5px;
+  opacity: 1;
+}
+[data-theme='neon'] .wish-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.22) 0 1px, transparent 1px 3px);
+}
+
+/* Matcha — leaf in a leaf, on wish items only (buttons, inputs, dialogs keep the normal corners):
+   the card is a leaf (top-left + bottom-right rounded), the photo a smaller leaf inside */
+[data-theme='forest'] .wish-card {
+  border-radius: 2.25rem 0 2.25rem 0;
+  padding: 9px 9px 0;
+  /* a slightly deeper oat than the theme surface (#e4d9c6), so items stand out on the cream page */
+  background-color: #dfd2ba;
+}
+[data-theme='forest'] .wish-card[data-view='photo'] {
+  padding: 9px;
+}
+[data-theme='forest'] .wish-card[data-view='list'] {
+  padding: 9px 0 9px 9px;
+}
+[data-theme='forest'] .wish-photo {
+  border-radius: 1.75rem 0 1.75rem 0;
+}
+[data-theme='forest'] .wish-card[data-view='list'] .wish-photo {
+  border-radius: 1.25rem 0 1.25rem 0;
+}
+
+/* Rose — polaroids taped into a scrapbook, tilted left/right, straighten on hover.
+   The tape stays INSIDE the polaroid (across its taller top edge, overlapping the photo): the wishlist
+   is a CSS multi-column layout, which moves anything sticking out above a card to the previous column */
+[data-theme='pink'] .wish-card {
+  border-radius: 0;
+  padding: 18px 10px 0;
+  box-shadow: 0 12px 26px -14px rgb(236 72 153 / 0.5);
+  transform: rotate(-1.6deg);
+}
+[data-theme='pink'] .wish-card:nth-child(even) {
+  transform: rotate(1.4deg);
+}
+[data-theme='pink'] .wish-card:hover {
+  transform: rotate(0) translateY(-3px);
+}
+[data-theme='pink'] .wish-card[data-view='photo'] {
+  padding-bottom: 26px;
+}
+[data-theme='pink'] .wish-photo {
+  border-radius: 0;
+}
+[data-theme='pink'] .wish-card[data-view='card'] .wish-body {
+  text-align: center;
+}
+[data-theme='pink'] .wish-card[data-view='list'] {
+  transform: none;
+  padding: 18px 10px 10px;
+}
+[data-theme='pink'] .wish-card::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  top: 6px;
+  left: 50%;
+  width: 84px;
+  height: 24px;
+  transform: translateX(-50%) rotate(-5deg);
+  pointer-events: none;
+  background: repeating-linear-gradient(45deg, rgb(249 168 212 / 0.85) 0 6px, rgb(253 222 236 / 0.85) 6px 12px);
+}
+[data-theme='pink'] .wish-card:nth-child(even)::before {
+  transform: translateX(-50%) rotate(4deg);
+}
+[data-theme='pink'] .wish-card[data-view='list']::before {
+  left: 58px;
+}
+
+/* Cloudy — little clouds: puffy bottom edge, gently floating (each at its own pace).
+   The bumps are cut INSIDE the card with a mask (the last --puff px of the card), never drawn below it:
+   the wishlist is a CSS multi-column layout, which moves anything hanging below a card into the next
+   column. Mask layers: 1) everything except the bottom strip, 2) one half-ellipse per 22px tile along
+   the bottom. Layer 1 overlaps the bump row by 2px so no hairline seam shows between them. `round` stretches the tiles so a whole number of bumps fits: every card starts and ends
+   with a complete bump. (The mask also hides the card shadow, which is fine on the light sky.) */
+[data-theme='sky'] .wish-card {
+  --puff: 12px;
+  border-color: transparent;
+  border-radius: 1.25rem 1.25rem 0 0;
+  margin-bottom: 14px;
+  -webkit-mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--puff) + 2px) no-repeat,
+    radial-gradient(50% 100% at 50% 0, #000 96%, transparent 100%) bottom left / 22px var(--puff);
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--puff) + 2px) no-repeat,
+    radial-gradient(50% 100% at 50% 0, #000 96%, transparent 100%) bottom left / 22px var(--puff);
+  -webkit-mask-repeat: no-repeat, round no-repeat;
+  mask-repeat: no-repeat, round no-repeat;
+}
+/* The card is a little white cloud framing the photo: the photo is inset with its own rounded
+   corners in every view; the bottom padding includes the bump strip */
+[data-theme='sky'] .wish-card[data-view='card'] {
+  padding: 8px 8px var(--puff);
+}
+[data-theme='sky'] .wish-card[data-view='photo'] {
+  padding: 8px 8px calc(18px + var(--puff));
+}
+[data-theme='sky'] .wish-photo {
+  border-radius: 0.875rem;
+}
+[data-theme='sky'] .wish-card[data-view='list'] {
+  margin-bottom: 0;
+  padding: 10px 0 calc(10px + var(--puff)) 10px;
+}
+[data-theme='sky'] .wish-card[data-view='list'] .wish-photo {
+  border-radius: 0.75rem;
+}
+[data-theme='sky'] .wish-card:not([data-view='list']) {
+  animation: gimme-float 4.5s ease-in-out infinite alternate;
+}
+[data-theme='sky'] .wish-card:nth-child(3n + 2) {
+  animation-duration: 5.2s;
+  animation-delay: -1.7s;
+}
+[data-theme='sky'] .wish-card:nth-child(3n) {
+  animation-duration: 3.9s;
+  animation-delay: -3.1s;
+}
+@keyframes gimme-float {
+  from { transform: translateY(0); }
+  to { transform: translateY(-8px); }
+}
+
+/* Burgundy — gold art-deco corners; a streak of candlelight glides over the photo on hover */
+/* The frame (padding) is wider than the corner ornaments, so they never overlap the photo */
+[data-theme='burgundy'] .wish-card {
+  padding: 14px;
+}
+[data-theme='burgundy'] .wish-card[data-view='card'] .wish-body {
+  text-align: center;
+  padding-bottom: 12px;
+}
+[data-theme='burgundy'] .wish-photo {
+  border-radius: 2px;
+}
+[data-theme='burgundy'] .wish-card::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M1 21V1h20M5 21V5h16M9 12V9h3' fill='none' stroke='%23d6b27c' stroke-width='1.2'/%3E%3C/svg%3E") 0 0 / 13px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath transform='matrix(-1 0 0 1 22 0)' d='M1 21V1h20M5 21V5h16M9 12V9h3' fill='none' stroke='%23d6b27c' stroke-width='1.2'/%3E%3C/svg%3E") 100% 0 / 13px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath transform='matrix(1 0 0 -1 0 22)' d='M1 21V1h20M5 21V5h16M9 12V9h3' fill='none' stroke='%23d6b27c' stroke-width='1.2'/%3E%3C/svg%3E") 0 100% / 13px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath transform='matrix(-1 0 0 -1 22 22)' d='M1 21V1h20M5 21V5h16M9 12V9h3' fill='none' stroke='%23d6b27c' stroke-width='1.2'/%3E%3C/svg%3E") 100% 100% / 13px no-repeat;
+}
+[data-theme='burgundy'] .wish-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgb(255 226 170 / 0.38) 50%, transparent 65%);
+  transform: translateX(-120%);
+  transition: transform 0.9s ease;
+}
+[data-theme='burgundy'] .wish-card:hover .wish-photo::after {
+  transform: translateX(120%);
+}
+
+/* Respect "reduce motion": no floating, no light sweeps */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme='sky'] .wish-card {
+    animation: none;
+  }
+  [data-theme='burgundy'] .wish-photo::after {
+    transition: none;
+  }
+}
+
+/* ------------------------------------------------------------------
+ * Reserved wishes (.wish-card[data-reserved], badge = .reserved-badge inside .wish-photo,
+ * note = .reserved-note under the price). One look per theme; see ReservedMark.tsx.
+ * ------------------------------------------------------------------ */
+.reserved-badge {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+}
+/* Every theme: reserved photos turn black and white and darker */
+.wish-card[data-reserved] .wish-photo img {
+  filter: grayscale(1) brightness(0.65);
+  transition: filter 0.3s ease, transform 0.3s ease;
+}
+.reserved-note {
+  color: var(--color-muted);
+}
+/* Every theme: reserved item names are struck through (card + list views) */
+.wish-card[data-reserved] .wish-body h3 {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+/* Minimalistic — black and white photo, small black label */
+[data-theme='mono'] .reserved-badge { top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 5px; background: #111; color: #fff; font: 600 10px var(--font-body); letter-spacing: 0.16em; padding: 5px 8px; }
+/* bigger, brighter gold check: the theme's #a8844a is too dark on the black label */
+[data-theme='mono'] .reserved-badge svg { width: 15px; height: 15px; color: #e6bd6a; }
+[data-theme='mono'] .reserved-note { color: var(--color-accent); }
+
+/* Rose — "taken!" written across the photo in pink marker with a swoosh, handwritten note */
+[data-theme='pink'] .reserved-badge { left: 8%; right: 8%; top: 38%; text-align: center; transform: rotate(-9deg); font: 400 24px/1 var(--font-display); color: var(--color-accent); -webkit-text-stroke: 2px #fff; paint-order: stroke fill; }
+[data-theme='pink'] .reserved-badge svg { display: block; width: 78%; height: 11px; margin: -2px auto 0; overflow: visible; }
+[data-theme='pink'] .reserved-note { color: var(--color-accent); font-family: var(--font-display); font-weight: 400; }
+
+/* Confetti — tilted yellow "TAKEN!" banner across the photo */
+[data-theme='funny'] .reserved-badge { left: 0; right: 0; top: 44%; transform: rotate(-8deg) scale(1.15); background: #ffd23f; border-block: 1.5px solid #2b2350; text-align: center; font: 700 12px var(--font-display); color: #2b2350; padding: 2px 0; letter-spacing: 0.04em; }
+[data-theme='funny'] .reserved-note { font-weight: 700; color: var(--color-accent); }
+
+/* Midnight — dimmed photo, lock chip in the middle */
+[data-theme='strict'] .reserved-badge { inset: 0; display: flex; align-items: center; justify-content: center; }
+[data-theme='strict'] .reserved-badge > span { display: flex; align-items: center; gap: 6px; background: rgb(15 17 21 / 0.85); border: 1px solid var(--color-border); color: var(--color-text); font: 600 12px var(--font-display); padding: 6px 11px; border-radius: var(--radius-control); }
+[data-theme='strict'] .reserved-badge svg { color: var(--color-accent); }
+
+/* Neon — magenta corner brackets, <reserved /> code tag strip in editor colours */
+[data-theme='neon'] .wish-card[data-reserved]::before {
+  background:
+    linear-gradient(#f0abfc, #f0abfc) 0 0 / 16px 2px,
+    linear-gradient(#f0abfc, #f0abfc) 0 0 / 2px 16px,
+    linear-gradient(#f0abfc, #f0abfc) 100% 0 / 16px 2px,
+    linear-gradient(#f0abfc, #f0abfc) 100% 0 / 2px 16px,
+    linear-gradient(#f0abfc, #f0abfc) 0 100% / 16px 2px,
+    linear-gradient(#f0abfc, #f0abfc) 0 100% / 2px 16px,
+    linear-gradient(#f0abfc, #f0abfc) 100% 100% / 16px 2px,
+    linear-gradient(#f0abfc, #f0abfc) 100% 100% / 2px 16px;
+  background-repeat: no-repeat;
+}
+[data-theme='neon'] .reserved-badge { left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font: 700 16px ui-monospace, 'JetBrains Mono', monospace; white-space: pre; background: rgb(11 11 20 / 0.78); border-block: 1px solid rgb(34 211 238 / 0.35); padding: 9px 0; }
+[data-theme='neon'] .reserved-badge .rb-bracket { color: #22d3ee; }
+[data-theme='neon'] .reserved-badge .rb-name { color: #f0abfc; text-shadow: 0 0 8px rgb(240 171 252 / 0.8); }
+[data-theme='neon'] .reserved-note { color: #f0abfc; font-family: ui-monospace, 'JetBrains Mono', monospace; }
+
+/* Matcha — leaf-shaped green tag, softly sepia photo */
+[data-theme='forest'] .reserved-badge { right: 8px; top: 8px; background: var(--color-accent); color: var(--color-accent-contrast); font: 400 10px var(--font-display); letter-spacing: 0.2em; text-transform: uppercase; padding: 7px 12px; border-radius: 14px 0 14px 0; }
+[data-theme='forest'] .reserved-note { color: var(--color-accent); font-family: var(--font-display); font-weight: 400; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
+
+/* Cloudy — small blue "On its way" pill with a paper plane, centred on the photo */
+[data-theme='sky'] .reserved-badge { left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 5px; white-space: nowrap; background: #e3f2fd; color: var(--color-accent); border: 1.5px solid var(--color-accent); font: 700 12px var(--font-display); padding: 5px 11px 5px 9px; border-radius: 9999px; box-shadow: 0 8px 16px -8px rgb(31 58 82 / 0.6); }
+[data-theme='sky'] .reserved-badge svg { width: 13px; height: 13px; flex: none; }
+[data-theme='sky'] .reserved-note { color: var(--color-accent); }
+
+/* Burgundy — gold satin ribbon across the photo's top-right corner (clipped by the photo, so it stays inside) */
+[data-theme='burgundy'] .reserved-badge { top: 0; right: 0; width: 120px; height: 120px; overflow: hidden; }
+[data-theme='burgundy'] .reserved-badge > span { position: absolute; top: 26px; right: -38px; width: 160px; transform: rotate(45deg); text-align: center; background: linear-gradient(#f0d6a4, #c99a5b 55%, #b0813f); color: #2a0812; font: italic 600 15px var(--font-elegant); padding: 4px 0; box-shadow: 0 3px 8px rgb(0 0 0 / 0.45); }
+[data-theme='burgundy'] .reserved-note { color: var(--color-gold); font-family: var(--font-elegant); font-style: italic; font-weight: 600; font-size: 14px; }
+
+/* List view uses the same badge sizes as the cards. Only on phones (list photo just 96px wide)
+   the badges shrink so they still fit */
+@media (max-width: 639px) {
+  .wish-card[data-view='list'] svg.reserved-badge { width: 46px; height: 46px; }
+  .wish-card[data-view='list'] span.reserved-badge { font-size: 9px; }
+  [data-theme='sky'] .wish-card[data-view='list'] .reserved-badge { gap: 4px; padding: 4px 9px 4px 7px; font-size: 11px; }
+  [data-theme='sky'] .wish-card[data-view='list'] .reserved-badge svg { width: 12px; height: 12px; }
+  [data-theme='burgundy'] .wish-card[data-view='list'] .reserved-badge { width: 84px; height: 84px; }
+  [data-theme='burgundy'] .wish-card[data-view='list'] .reserved-badge > span { top: 17px; right: -34px; width: 120px; font-size: 11px; padding: 2px 0; }
+  [data-theme='pink'] .wish-card[data-view='list'] .reserved-badge { font-size: 17px; }
+  [data-theme='pink'] .wish-card[data-view='list'] .reserved-badge svg { height: 9px; }
+  [data-theme='funny'] .wish-card[data-view='list'] .reserved-badge { font-size: 12px; padding: 3px 0; border-block-width: 2px; }
+  [data-theme='neon'] .wish-card[data-view='list'] .reserved-badge { font-size: 11px; padding: 5px 0; }
+  [data-theme='mono'] .wish-card[data-view='list'] .reserved-badge,
+  [data-theme='forest'] .wish-card[data-view='list'] .reserved-badge { padding: 4px 6px; letter-spacing: 0.1em; }
+}

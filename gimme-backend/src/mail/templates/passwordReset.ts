@@ -1,0 +1,169 @@
+/**
+ * Password reset email in Gimme's brand look (the favicon: charcoal tile, cream gift box, gold ribbon).
+ * Dark by design: Gmail's apps recolour LIGHT emails in dark mode (often badly) but leave dark ones alone,
+ * so a dark email looks the same in Gmail's light and dark themes. A gold button stays readable in both.
+ * Email HTML rules: table layout, inline styles only, web-safe font fallbacks, no external images
+ * (the gift icon is built from coloured table cells so it shows in every client, including Gmail),
+ * a "bulletproof" table button, and a plain-text version for clients that don't show HTML.
+ */
+
+type Input = {
+  nickname: string
+  link: string
+  /** e.g. "1 hour" */
+  validFor: string
+}
+
+const escapeHtml = (value: string) =>
+  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+
+/** Favicon palette */
+const c = {
+  charcoal: '#1c1b19',
+  gold: '#c9a25f',
+  cream: '#f3ede1',
+  beige: '#e3d8c4',
+  page: '#141311',
+  card: '#1c1b19',
+  header: '#242320',
+  text: '#f3ede1',
+  muted: '#b3aa98',
+  line: '#3a3833',
+}
+
+const sans = `'DM Sans', 'Segoe UI', Helvetica, Arial, sans-serif`
+const serif = `'DM Serif Display', Georgia, 'Times New Roman', serif`
+
+/** The favicon gift (bow dot, lid, box, ribbon) as table cells on a charcoal tile */
+const giftIcon = `
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="56" height="56" style="background:${c.charcoal};border-radius:12px;border:1px solid #3a3833;">
+  <tr>
+    <td align="center" valign="middle">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+        <tr>
+          <td colspan="2" style="font-size:0;line-height:0;">&nbsp;</td>
+          <td align="center" style="font-size:0;line-height:0;padding-bottom:1px;"><div style="width:6px;height:6px;border-radius:3px;background:${c.gold};margin:0 auto;"></div></td>
+          <td colspan="2" style="font-size:0;line-height:0;">&nbsp;</td>
+        </tr>
+        <tr>
+          <td colspan="2" width="15" height="8" style="background:${c.cream};border-radius:2px 0 0 2px;font-size:0;line-height:0;">&nbsp;</td>
+          <td width="5" height="8" style="background:${c.gold};font-size:0;line-height:0;">&nbsp;</td>
+          <td colspan="2" width="15" height="8" style="background:${c.cream};border-radius:0 2px 2px 0;font-size:0;line-height:0;">&nbsp;</td>
+        </tr>
+        <tr>
+          <td width="3" height="14" style="font-size:0;line-height:0;">&nbsp;</td>
+          <td width="12" height="14" style="background:${c.beige};border-radius:0 0 0 2px;font-size:0;line-height:0;">&nbsp;</td>
+          <td width="5" height="14" style="background:${c.gold};font-size:0;line-height:0;">&nbsp;</td>
+          <td width="12" height="14" style="background:${c.beige};border-radius:0 0 2px 0;font-size:0;line-height:0;">&nbsp;</td>
+          <td width="3" height="14" style="font-size:0;line-height:0;">&nbsp;</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>`
+
+export function passwordResetEmail({ nickname, link, validFor }: Input) {
+  const name = escapeHtml(nickname)
+  const href = escapeHtml(link)
+
+  const subject = 'Reset your Gimme password'
+
+  const text = [
+    `Hi ${nickname},`,
+    '',
+    'We got a request to reset the password for your Gimme account.',
+    `Open this link to set a new one (valid for ${validFor}):`,
+    link,
+    '',
+    'If you didn\'t ask for this, you can safely ignore this email. Your password won\'t change.',
+    '',
+    '— Gimme, wishlists made simple',
+  ].join('\n')
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>${subject}</title>
+<!-- Loaded by clients that allow web fonts (Apple Mail, iOS); others (e.g. Gmail) use the fallbacks -->
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+</head>
+<body style="margin:0;padding:0;background:${c.page};">
+  <!-- preview text shown next to the subject in the inbox -->
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">Set a new password for your Gimme account. The link is valid for ${validFor}.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${c.page};">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;border-radius:18px;overflow:hidden;border:1px solid ${c.line};box-shadow:0 14px 34px -18px rgba(28,27,25,0.45);">
+
+          <!-- dark header with the gift icon -->
+          <tr>
+            <td align="center" style="background:${c.header};padding:28px 24px 24px;border-bottom:1px solid ${c.line};">
+              ${giftIcon}
+              <div style="font-family:${serif};font-size:28px;line-height:1.2;color:${c.cream};padding-top:12px;">Gimme!</div>
+              <div style="width:36px;height:2px;background:${c.gold};margin:12px auto 0;font-size:0;line-height:0;">&nbsp;</div>
+            </td>
+          </tr>
+
+          <!-- body -->
+          <tr>
+            <td style="background:${c.card};padding:36px 32px 32px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center" style="font-family:${serif};font-size:26px;line-height:1.25;color:${c.text};padding:0 0 12px;">
+                    Forgot your password?
+                  </td>
+                </tr>
+                <tr>
+                  <td align="center" style="font-family:${sans};font-size:16px;line-height:1.6;color:${c.text};padding:0 0 28px;">
+                    Hi ${name}, no worries, it happens.<br>Tap the button below to choose a new password.
+                  </td>
+                </tr>
+                <tr>
+                  <td align="center" style="padding:0 0 24px;">
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td align="center" bgcolor="${c.gold}" style="border-radius:10px;">
+                          <a href="${href}" target="_blank" style="display:inline-block;padding:14px 30px;font-family:${sans};font-size:16px;font-weight:700;color:${c.charcoal};text-decoration:none;border-radius:10px;">
+                            Set a new password
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+                <tr>
+                  <td align="center" style="font-family:${sans};font-size:14px;line-height:1.5;color:${c.muted};padding:0;">
+                    The link works once and is valid for <strong style="color:${c.text};">${validFor}</strong>.
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        <!-- footer -->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+          <tr>
+            <td align="center" style="padding:24px 16px 0;font-family:${sans};font-size:13px;line-height:1.6;color:${c.muted};">
+              If you didn't ask for a new password, just ignore this email.<br>Your current password stays the same.
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:12px 16px 0;font-family:${serif};font-size:14px;color:${c.cream};">
+              Gimme <span style="color:${c.gold};">&middot;</span> <span style="font-family:${sans};font-size:12px;color:${c.muted};">wishlists made simple</span>
+            </td>
+          </tr>
+        </table>
+
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`
+
+  return { subject, text, html }
+}
