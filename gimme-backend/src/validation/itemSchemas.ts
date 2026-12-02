@@ -39,12 +39,13 @@ const price = z.object({
  * the controller combines it with these fields.
  */
 const imageFields = {
-  imageUrl: webUrl.optional(),
+  imageUrl: webUrl.nullable().optional(),
 }
 
+// Optional fields accept a value, "", null or nothing at all: the frontend sends null for empty inputs
 export const createItemSchema = z.object({
   title,
-  url: webUrl.optional(),
+  url: webUrl.nullable().optional(),
   price: price.nullable().optional(),
   note: note.nullable().optional(),
   ...imageFields,
