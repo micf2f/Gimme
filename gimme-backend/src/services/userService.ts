@@ -14,6 +14,8 @@ import {
   REFRESH_TTL_MS,
   signAccessToken,
 } from '../utils/tokens.js'
+import { deleteImagesByOwner } from './imageService.js'
+import { deleteItemsByOwner } from './itemService.js'
 import { createDefaultWishlist, deleteWishlistsByOwner } from './wishlistService.js'
 
 const BCRYPT_ROUNDS = 12
@@ -156,7 +158,7 @@ export const updateUser = async (id: string, { nickname }: UpdateUserInput): Pro
   return toPublicUser(user)
 }
 
-/** Hard delete: wishlists, sessions, then the user, so email and nickname can be registered again. */
+/** Hard delete: items, images, wishlists, sessions, then the user, so email and nickname can be registered again. */
 export const deleteAccount = async (id: string, password: string) => {
   const user = await User.findById(id).select('+passwordHash')
   if (!user) {
@@ -168,6 +170,8 @@ export const deleteAccount = async (id: string, password: string) => {
   }
 
   // User goes last: if something fails midway, retrying finishes the cleanup
+  await deleteItemsByOwner(user._id)
+  await deleteImagesByOwner(user._id)
   await deleteWishlistsByOwner(user._id)
   await AuthToken.deleteMany({ userId: user._id })
   await User.deleteOne({ _id: user._id })

@@ -14,16 +14,19 @@ export const createDefaultWishlist = async (ownerId: Types.ObjectId | string) =>
 }
 
 /**
- * The user's wishlist (one per user for now: the oldest one).
+ * The user's wishlist document (one per user for now: the oldest one).
  * Created on the fly if missing, so an account can never end up without a list.
  */
-export const getMyWishlist = async (ownerId: string): Promise<WishlistDto> => {
-  const wishlist = await Wishlist.findOne({ ownerId }).sort({ createdAt: 1 })
+export const getMyWishlistDoc = async (ownerId: string) => {
+  return await Wishlist.findOne({ ownerId }).sort({ createdAt: 1 })
     ?? await createDefaultWishlist(ownerId)
-  return toDto(wishlist)
 }
 
+export const getMyWishlist = async (ownerId: string): Promise<WishlistDto> => {
+  return toDto(await getMyWishlistDoc(ownerId))
+}
+
+/** Account deletion. Items and images are deleted before this (see userService.deleteAccount). */
 export const deleteWishlistsByOwner = async (ownerId: Types.ObjectId | string) => {
-  // TODO (items step): delete the items of these wishlists first
   await Wishlist.deleteMany({ ownerId })
 }

@@ -62,13 +62,13 @@ Validated on startup. The server exits with a list of problems if any are missin
 src/
   server.ts            entry: connect DB, start listening
   app.ts               express app: CORS, JSON, cookies, routes, 404, error handler
-  config/              env.ts (validated env), db.ts
+  config/              env.ts (validated env), db.ts, limits.ts (25 items, lengths, image sizes)
   routes/              URL → middleware → controller
   controllers/         HTTP in/out only (status codes, cookies)
   services/            business logic, throws AppError
   models/              Mongoose schemas
   validation/          zod schemas for request bodies
-  middleware/          validateBody, requireUser, errorHandler
+  middleware/          validateBody, itemBody (JSON or multipart + image), requireUser, errorHandler
   errors/AppError.ts   error with an HTTP status
   mail/mailer.ts       SMTP or console mailer
   utils/tokens.ts      JWT, random tokens, auth cookies
@@ -80,7 +80,7 @@ A request goes `route → validateBody → (requireUser) → controller → serv
 
 # API reference (for the frontend)
 
-Base URL: `http://localhost:3000` (dev). All bodies are JSON.
+Base URL: `http://localhost:3000` (dev). All bodies are JSON, except item create/edit with a photo file (multipart, see items).
 
 ## How auth works
 
@@ -153,6 +153,11 @@ The password (or its hash) is never returned.
 | PATCH | `/user/me` | ✅ | Change nickname |
 | DELETE | `/user/me` | ✅ | Delete account |
 | GET | `/wishlist/me` | ✅ | Current user's wishlist (share link slug) |
+| GET | `/wishlist/me/items` | ✅ | List items (newest first) |
+| POST | `/wishlist/me/items` | ✅ | Add item (optionally with a photo) |
+| PATCH | `/wishlist/me/items/:itemId` | ✅ | Edit item / change or remove photo |
+| DELETE | `/wishlist/me/items/:itemId` | ✅ | Delete item (not if reserved) |
+| GET | `/images/:id` | — | Item photo (WebP) |
 | GET | `/health` | — | Liveness check |
 
 ---
@@ -261,7 +266,7 @@ Only `nickname` can be changed for now.
 
 ### `DELETE /user/me` 🔒 — delete account
 
-Asks for the password again as confirmation. Permanently deletes the user, their wishlist and all sessions. The same email can register again afterwards.
+Asks for the password again as confirmation. Permanently deletes the user, their wishlist, items, photos and all sessions. The same email can register again afterwards.
 
 ```json
 { "password": "secret123" }
@@ -277,7 +282,7 @@ Asks for the password again as confirmation. Permanently deletes the user, their
 
 ### `GET /wishlist/me` 🔒
 
-The logged-in user's wishlist. Every account has one (created on sign-up, or on the fly if it's missing). Items will be added to this response in the next step.
+The logged-in user's wishlist. Every account has one (created on sign-up, or on the fly if it's missing). Its items come from `GET /wishlist/me/items`.
 
 ```ts
 type Wishlist = {
@@ -293,6 +298,116 @@ The guest share link is `${frontend origin}/share/${shareSlug}`. The guest page 
 |---|---|
 | **200** | `{ "data": Wishlist }` |
 | 401 | `"Not authenticated"` |
+
+## Items 🔒
+
+A wishlist holds at most **25 items**. Each item has **at most one photo**, which is optional and can be added, replaced or removed at any time.
+
+```ts
+type Item = {
+  id: string
+  title: string
+  url: string | null          // link to the shop page
+  imagePath: string | null    // e.g. "/images/66f1…" → <img src={API_URL + imagePath}>; null → show the theme placeholder
+  price: { amount: number, currency: string } | null
+  note: string | null
+  isReserved: boolean         // a guest reserved it; WHO is never sent
+  createdAt: string           // ISO date
+  updatedAt: string
+}
+```
+
+### Item field rules
+
+| Field | Rules |
+|---|---|
+| `title` | Required, **1–100** chars. Trimmed, repeated spaces collapse to one. |
+| `url` | Optional, `http://` or `https://` only, max 2048. `""` or `null` = no link. |
+| `price` | Optional `{ amount, currency }`, both required together, or `null` for no price. `amount` is a **whole number of minor units** (cents): 12.99 USD → `1299`, 500 JPY → `500` (JPY has no cents; use `Intl.NumberFormat(…, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits` to know how many digits a currency has). 0 to 100 000 000. `currency` is any ISO 4217 code (`USD`, `EUR`, `UAH`…), case-insensitive. |
+| `note` | Optional, max **500** chars. `""` or `null` = no note. |
+| photo | Optional. One of the three ways below. Max **5 MB** original. JPG, PNG, WebP, GIF (first frame), AVIF. Stored shrunk to fit 1200×1200 as WebP, so the frontend can show every photo in the same frame with `object-fit`. |
+
+### Sending a photo
+
+The frontend offers 3 ways (pick a file, paste a screenshot, paste a link), but the API only sees two:
+
+1. **File** (picked or pasted from the clipboard, which gives a `File`/`Blob` too): send the request as **`multipart/form-data`** with two parts:
+   - `data`: the item fields as a **JSON string**
+   - `image`: the file
+
+   ```js
+   const form = new FormData()
+   form.append('data', JSON.stringify({ title: 'Matcha set', price: { amount: 4899, currency: 'USD' } }))
+   form.append('image', file)            // pasted: clipboardItem → blob, any name
+   fetch(`${API_URL}/wishlist/me/items`, { method: 'POST', body: form, credentials: 'include' })
+   // don't set Content-Type yourself: the browser adds the multipart boundary
+   ```
+2. **Link**: plain JSON with `"imageUrl": "https://…/photo.jpg"`. **The server downloads the image itself** and keeps its own copy, so it works with shops that block showing their images on other sites, and doesn't break when the shop link dies. The link must point to the image itself, not the product page. Use the browser's "Copy image address".
+
+Without a photo, plain JSON is enough. Sending a file together with `imageUrl` (or `removeImage`) → 400.
+
+Photo errors are `400` with a `message` to show near the photo picker:
+- `"This file is not a supported image (use JPG, PNG, WebP, GIF or AVIF)"`
+- `"This link opens a web page, not an image. Right-click the photo → "Copy image address", or paste a screenshot"`
+- `"Couldn't download the image from this link"` (404, timeout after 10 s, the site refused, …)
+- `"This link points to a private address"` (localhost / internal network links are refused)
+- `413 "The image is too large (max 5 MB)"`
+
+### `GET /wishlist/me/items` 🔒
+
+Newest first.
+
+| Status | Body |
+|---|---|
+| **200** | `{ "data": { "items": Item[], "limit": 25 } }` |
+| 401 | `"Not authenticated"` |
+
+### `POST /wishlist/me/items` 🔒 — add
+
+JSON or multipart (see above).
+
+```json
+{ "title": "Matcha set", "url": "https://shop.com/matcha", "price": { "amount": 4899, "currency": "USD" }, "note": "green one", "imageUrl": "https://shop.com/matcha.jpg" }
+```
+
+| Status | Body |
+|---|---|
+| **201** | `{ "data": Item }` |
+| 400 | Validation failed (`errors` per field: `title`, `url`, `price`, `note`, `imageUrl`), or a photo error |
+| 401 | `"Not authenticated"` |
+| 409 | `"A wishlist can have at most 25 items"` |
+| 413 | Photo over 5 MB |
+
+### `PATCH /wishlist/me/items/:itemId` 🔒 — edit
+
+Send only what changes. `null` (or `""`) clears `url`, `price`, `note`. `title` can't be cleared. Photo: send a new file or `imageUrl` to **replace** it, or `"removeImage": true` to remove it. Reserved items **can** be edited.
+
+```json
+{ "price": null, "removeImage": true }
+```
+
+| Status | Body |
+|---|---|
+| **200** | `{ "data": Item }` (with a new `imagePath` if the photo changed) |
+| 400 | Validation failed / photo error |
+| 401 | `"Not authenticated"` |
+| 404 | `"Item not found"` (also for someone else's item or a malformed id) |
+| 413 | Photo over 5 MB |
+
+### `DELETE /wishlist/me/items/:itemId` 🔒
+
+Deletes the item and its photo.
+
+| Status | Body |
+|---|---|
+| **204** | no body |
+| 401 | `"Not authenticated"` |
+| 404 | `"Item not found"` |
+| 409 | `"This item is reserved by a guest and can't be deleted"` |
+
+### `GET /images/:id`
+
+Public (guests will see photos too). Returns `image/webp` with `Cache-Control: immutable`, because a changed photo always gets a **new** id/path. `404` if it was deleted.
 
 ### `GET /health`
 
@@ -313,18 +428,20 @@ The guest share link is `${frontend origin}/share/${shareSlug}`. The guest page 
 | Collection | Fields |
 |---|---|
 | `users` | `email` (unique), `nickname`, `passwordHash` (hidden from queries by default), timestamps |
-| `wishlists` | `ownerId` → user, `title` ("My wishlist"), `shareSlug` (random 12-char id for the share link), timestamps. One is created on sign-up. |
+| `wishlists` | `ownerId` → user, `title` ("My wishlist"), `shareSlug` (random 12-char id for the share link), `itemCount` (for the 25-item limit), timestamps. One is created on sign-up. |
+| `items` | `wishlistId`, `ownerId`, `title`, `url`, `imageId` → images, `price` `{ amount, currency }`, `note`, `reservation` `{ email, reservedAt, cancelTokenHash }` or null (step 4), timestamps |
+| `images` | `ownerId`, `contentType` (`image/webp`), `data` (bytes), `size`, timestamps. Never modified: a new photo is a new document. |
 | `authtokens` | `type` (`refresh` / `password_reset`), `userId`, `tokenHash` (sha256, the token itself is never stored), `expiresAt` (MongoDB deletes expired rows automatically) |
 
 ## Roadmap
 
 1. ✅ **Accounts:** register, login, sessions, password reset, nickname, delete account, auto-created wishlist
-2. **Items:** owner adds, edits, deletes and reorders items. **Limit: 25 items per wishlist.**
-3. **Sharing:** public read-only `GET /share/:slug` (guests access a wishlist **only** by link). Regenerate the link, turn sharing on/off.
-4. **Guests & reservations:** guest verifies their email by magic link, then reserves or cancels. **Limit: 3 active reservations per guest.** Owner sees "reserved" but not by whom, and can't delete a reserved item.
+2. ✅ **Items:** owner adds, edits and deletes items, with an optional photo (file, pasted screenshot or link). **Limit: 25 items per wishlist.**
+3. **Sharing:** public read-only `GET /share/:slug` (guests access a wishlist **only** by link).
+4. **Reservations (no guest accounts):** guest enters their email → gets a "confirm reservation" email (the item stays free until then; first confirm wins) → after confirming, a second email with a cancel link. **Limit: 3 reservations per email per wishlist.** Owner sees "reserved" but not by whom, and can't delete a reserved item.
 5. **Tests:** automated API tests
 
-Ideas for later: email verification on sign-up, changing email, several wishlists per user.
+Ideas for later: email verification on sign-up, changing email, several wishlists per user, item priority / quantity / categories, manual drag-and-drop order, reading the photo from a product page link (og:image).
 
 ## Deployment notes
 
