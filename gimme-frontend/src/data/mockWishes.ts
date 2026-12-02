@@ -47,10 +47,7 @@ export const mockWishes: Wish[] = seeds.map(([title, price, aspect, reserved = f
   }
 })
 
+/** Same look as real items (api/items.ts formatPrice): "~48 USD" */
 export function formatPrice(wish: Wish): string {
-  return new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency: wish.currency,
-    maximumFractionDigits: 0,
-  }).format(wish.price)
+  return `~${new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(wish.price)} ${wish.currency}`
 }

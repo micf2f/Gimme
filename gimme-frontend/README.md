@@ -1,75 +1,50 @@
-# React + TypeScript + Vite
+# Gimme — frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A wishlist app: collect things you'd love to get, share one link, and friends reserve gifts without you seeing who.
 
-Currently, two official plugins are available:
+React 19 + TypeScript + Vite + Tailwind CSS 4 + React Router 8, React Hook Form + Zod. The API is `../gimme-backend` (its README has the full API reference).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Getting started
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm install
+cp .env.example .env    # optional: VITE_API_URL, defaults to http://localhost:3000
+npm run dev             # http://localhost:5173
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+The backend must be running too (`npm run dev` in `../gimme-backend`), and its `CLIENT_URL` must be this frontend's origin. Frontend and API have to be on the same site (e.g. `localhost:5173` + `localhost:3000`) because the session lives in `SameSite=Lax` cookies.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server with hot reload |
+| `npm run build` | Type-check + production build into `dist/` |
+| `npm run preview` | Serve the production build locally |
+| `npm run lint` / `npm run lint:fix` | ESLint (style rules in `CODE_STYLE.md`) |
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## What's built
+
+- **Accounts:** sign up (email + nickname + password), log in by email, forgot / reset password, edit nickname, delete account. The session refreshes silently, and tabs coordinate so they never refresh at the same time.
+- **Your wishlist (`/wishlist`):** up to 25 wishes, newest first. Add / edit / remove through one dialog:
+  - name, shop link, approximate price (amount + currency; shown as "~1,800 UAH"), note;
+  - one optional photo: choose or drop a file, paste a screenshot, or paste an image link (the server downloads and stores its own copy);
+  - details view with the photo in the theme's style, status label, price, shop link, date and note.
+- **Reserved wishes:** shown as reserved (never by whom) and can't be edited or removed.
+- **8 themes** (Minimalistic, Cloudy, Rose, Confetti, Matcha, Burgundy, Midnight, Neon), each with its own fonts, corner style, card look and "reserved" mark; **3 views** (photos only, photos with titles, list). Both are remembered in the browser.
+- Works on phones, tablets and desktops. All fonts support Latin and Cyrillic.
+
+Coming next: the public share page `/share/:slug` for guests, email-confirmed reservations, tests.
+
+## Project structure
 
 ```
+src/
+  api/          fetch client (cookies, silent refresh) + endpoint functions; items.ts also has price helpers
+  auth/         AuthProvider / useAuth, route guards, auth form schemas
+  forms/        shared React Hook Form options + item form schema
+  routes/       pages (Preview, Login, Register, ForgotPassword, ResetPassword, WishList, ErrorPage)
+  components/   header pieces, WishItem, ReservedMark, items/ (ItemDialog, ItemForm, PhotoPicker), ui/ (Button, TextField, Modal…)
+  theme/        theme definitions, settings context, per-theme status wording
+  index.css     theme tokens, per-theme wish-card styles, reserved marks
+```
+
+More detail for contributors (and Claude Code) is in `CLAUDE.md`; code style in `CODE_STYLE.md`.

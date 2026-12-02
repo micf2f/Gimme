@@ -31,8 +31,8 @@ const c = {
   line: '#3a3833',
 }
 
-const sans = `'DM Sans', 'Segoe UI', Helvetica, Arial, sans-serif`
-const serif = `'DM Serif Display', Georgia, 'Times New Roman', serif`
+const sans = `'Onest', 'Segoe UI', Helvetica, Arial, sans-serif`
+const serif = `'Yeseva One', Georgia, 'Times New Roman', serif`
 
 /** The favicon gift (bow dot, lid, box, ribbon) as table cells on a charcoal tile */
 const giftIcon = `
@@ -89,7 +89,7 @@ export function passwordResetEmail({ nickname, link, validFor }: Input) {
 <meta name="supported-color-schemes" content="light dark">
 <title>${subject}</title>
 <!-- Loaded by clients that allow web fonts (Apple Mail, iOS); others (e.g. Gmail) use the fallbacks -->
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=DM+Serif+Display&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;700&family=Yeseva+One&display=swap" rel="stylesheet">
 </head>
 <body style="margin:0;padding:0;background:${c.page};">
   <!-- preview text shown next to the subject in the inbox -->

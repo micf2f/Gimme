@@ -26,6 +26,7 @@ Validated with zod in `src/config/env.ts` (server exits on missing/invalid value
 - `NODE_ENV` — `production` makes cookies `secure`
 - `TRUST_PROXY` — number of reverse proxies (default 0); passed to `app.set('trust proxy')` so rate limiting sees real IPs
 - Mail (optional): `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT` (default 587; 465 = TLS), `SMTP_USER`, `SMTP_PASS`. Without `SMTP_HOST`, `src/mail/mailer.ts` prints emails (including reset links) to the server console.
+  Email HTML lives in `src/mail/templates/` (password reset = the style reference for future emails: dark, button only). Its fonts are Onest + Yeseva One, same as the app; every font must support Cyrillic (Ukrainian/Russian nicknames and wish names).
 
 ## Architecture
 

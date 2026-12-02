@@ -1,0 +1,265 @@
+import { useState, type ReactNode } from 'react'
+import {
+  ArrowUpRightIcon,
+  CalendarDaysIcon,
+  ChatBubbleBottomCenterTextIcon,
+  GiftIcon,
+  LockClosedIcon,
+  LockOpenIcon,
+  PencilSquareIcon,
+  ShoppingBagIcon,
+  TrashIcon,
+} from '@heroicons/react/24/solid'
+import { ApiError } from '../../api/client.ts'
+import { displayAspect, formatPrice, hostname, itemsApi, type Item } from '../../api/items.ts'
+import { useAppSettings } from '../../theme/settingsContext.ts'
+import { statusLabels } from '../../theme/statusLabels.ts'
+import { ReservedBadge } from '../ReservedMark.tsx'
+import { cardBase, WishPhoto } from '../WishItem.tsx'
+import Button from '../ui/Button.tsx'
+import FormAlert from '../ui/FormAlert.tsx'
+import Modal from '../ui/Modal.tsx'
+import ItemForm from './ItemForm.tsx'
+import { wishTitleLargeClass } from './titleStyles.ts'
+
+type Props = {
+  /** Item to show; omitted = "add a wish" form */
+  item?: Item
+  onClose: () => void
+  onCreated?: (item: Item) => void
+  onUpdated?: (item: Item) => void
+  onDeleted?: (id: string) => void
+  /** Something changed on the server (e.g. a guest reserved the item): reload the list */
+  onStale?: () => void
+}
+
+type Step = 'details' | 'edit' | 'confirm-delete'
+
+/**
+ * One dialog for everything about a wish: details (photo + info), edit form, remove confirmation.
+ * Without `item` it's the "add a wish" form. Owner view for now; the guest page (step 3) will reuse
+ * the details with a Reserve button instead of Edit / Remove.
+ */
+export default function ItemDialog({ item, onClose, onCreated, onUpdated, onDeleted, onStale }: Props) {
+  const [step, setStep] = useState<Step>('details')
+
+  if (!item) {
+    return (
+      <Modal size='lg' title='Add a wish' onClose={onClose}>
+        <ItemForm
+          onSaved={(created) => {
+            onCreated?.(created)
+            onClose()
+          }}
+          onCancel={onClose}
+          onConflict={onStale}
+        />
+      </Modal>
+    )
+  }
+
+  if (step === 'edit') {
+    return (
+      <Modal size='lg' title='Edit wish' onClose={onClose}>
+        <ItemForm
+          item={item}
+          onSaved={(updated) => {
+            onUpdated?.(updated)
+            setStep('details')
+          }}
+          onCancel={() => setStep('details')}
+          onConflict={onStale}
+        />
+      </Modal>
+    )
+  }
+
+  if (step === 'confirm-delete') {
+    return <ConfirmDelete item={item} onBack={() => setStep('details')} onClose={onClose} onDeleted={onDeleted} onStale={onStale} />
+  }
+
+  return (
+    <Modal size='xl' title={item.title} hideTitle onClose={onClose}>
+      <ItemDetails item={item} onEdit={() => setStep('edit')} onDelete={() => setStep('confirm-delete')} />
+    </Modal>
+  )
+}
+
+function ItemDetails({ item, onEdit, onDelete }: { item: Item, onEdit: () => void, onDelete: () => void }) {
+  const { themeDef } = useAppSettings()
+  const PriceIcon = themeDef.icons.price
+
+  return (
+    <div className='grid gap-5 sm:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] sm:gap-7'>
+      {/* The photo wears the theme's card look (polaroid, cloud, leaf, gold frame…) via the same hooks as the list */}
+      <div className='mx-auto w-full max-w-72 sm:max-w-none'>
+        <div data-view='photo' data-reserved={item.isReserved || undefined} className={`${cardBase} hover:translate-y-0`}>
+          <div style={{ aspectRatio: `1 / ${displayAspect(item)}` }} className='wish-photo relative overflow-hidden'>
+            <WishPhoto item={item} className='h-full' />
+            {item.isReserved && <ReservedBadge />}
+          </div>
+        </div>
+      </div>
+
+      <div className='flex min-w-0 flex-col gap-4'>
+        {/* pr: keeps long names clear of the floating × on desktop */}
+        <h3 className={`sm:pr-10 ${wishTitleLargeClass}`}>{item.title}</h3>
+
+        {/* Every detail is always shown, with a clear "none" when it's missing, so the dialog never looks empty */}
+        <div className='flex flex-col gap-3'>
+          {/* Status as a label: filled theme accent when reserved, neutral grey when still free */}
+          <div>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1 text-xs font-semibold sm:text-sm funny:border-2 neon:font-mono ${
+                item.isReserved
+                  ? 'border-accent bg-accent text-accent-contrast burgundy:border-gold burgundy:bg-gold'
+                  // Neutral grey on purpose (user's choice), not a theme token: free should look quiet in every theme.
+                  // Translucent grey works on light and dark pages; dark themes get a lighter text for contrast
+                  : 'border-neutral-500/30 bg-neutral-500/15 text-neutral-600 strict:text-neutral-300 neon:text-neutral-300 burgundy:text-neutral-300'
+              }`}
+            >
+              {item.isReserved
+                ? <LockClosedIcon className='size-3.5' aria-hidden='true' />
+                : <LockOpenIcon className='size-3.5' aria-hidden='true' />}
+              {item.isReserved ? statusLabels[themeDef.id].reserved : statusLabels[themeDef.id].free}
+            </span>
+          </div>
+
+          {/* The price is the one big line; the rest share one small, quiet style */}
+          <InfoLine icon={PriceIcon} large={Boolean(item.price)}>
+            {item.price
+              ? <span className='font-semibold'>{formatPrice(item.price)}</span>
+              : <Missing>No price</Missing>}
+          </InfoLine>
+
+          <InfoLine icon={ShoppingBagIcon}>
+            {item.url
+              ? (
+                  // One link: "Show in shop ↗ · shop.com" (the site name in muted text, same size)
+                  <a
+                    href={item.url}
+                    target='_blank'
+                    rel='noreferrer noopener'
+                    className='group/link flex min-w-0 items-center gap-1.5'
+                  >
+                    <span className='font-medium whitespace-nowrap text-accent underline-offset-4 group-hover/link:underline burgundy:text-gold'>Show in shop</span>
+                    <ArrowUpRightIcon className='size-3.5 shrink-0 text-accent burgundy:text-gold' aria-hidden='true' />
+                    <span className='text-muted' aria-hidden='true'>·</span>
+                    <span className='truncate text-muted'>{hostname(item.url)}</span>
+                  </a>
+                )
+              : <Missing>No link</Missing>}
+          </InfoLine>
+
+          <InfoLine icon={CalendarDaysIcon}>
+            <span className='text-muted'>
+              Added
+              {' '}
+              <time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time>
+            </span>
+          </InfoLine>
+        </div>
+
+        {/* The note in its own box, right under the info (not pushed down with the buttons when the photo is tall) */}
+        <div className='flex items-start gap-2.5 rounded-control border border-border bg-surface-2 px-4 py-3 text-sm sm:text-base funny:border-2'>
+          <ChatBubbleBottomCenterTextIcon className='mt-0.5 size-4.5 shrink-0 text-accent/70 burgundy:text-gold/70' aria-hidden='true' />
+          {item.note
+            ? <p className='min-w-0 whitespace-pre-line break-words text-text'>{item.note}</p>
+            : <Missing>No note</Missing>}
+        </div>
+
+        {/* Only the actions sit at the bottom of the column */}
+        <div className='mt-auto pt-2'>
+          {item.isReserved
+            ? (
+                // Plain text, not a box: the note above is the only boxed field
+                <div className='flex items-start gap-2 text-sm text-muted'>
+                  <LockClosedIcon className='mt-0.5 size-4 shrink-0 text-accent burgundy:text-gold' aria-hidden='true' />
+                  <p>A friend has reserved this wish, so it can’t be edited or removed. You won’t find out who. It’s a surprise!</p>
+                </div>
+              )
+            : (
+                // Side by side when they fit on one line each, stacked otherwise (never a 2-line button)
+                <div className='flex flex-wrap gap-2'>
+                  <Button onClick={onEdit} className='flex-1 basis-32 whitespace-nowrap'>
+                    <PencilSquareIcon className='size-4' aria-hidden='true' />
+                    Edit
+                  </Button>
+                  <Button variant='secondary' onClick={onDelete} className='flex-[2] basis-56 whitespace-nowrap text-danger burgundy:text-danger'>
+                    <TrashIcon className='size-4' aria-hidden='true' />
+                    Remove from wishlist
+                  </Button>
+                </div>
+              )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** One line of the details: a small theme-coloured icon, then the value (no label) */
+/**
+ * One line of the details: theme-coloured icon + value, no label. All small lines share one size, weight and
+ * icon column (all icons 18px in a fixed-width slot so the texts line up); `large` is the price line (bigger text only).
+ */
+function InfoLine({ icon: Icon, large = false, children }: { icon: typeof GiftIcon, large?: boolean, children: ReactNode }) {
+  return (
+    <div className={`flex min-w-0 items-center gap-2.5 text-text ${large ? 'text-xl sm:text-2xl' : 'text-sm sm:text-[15px]'}`}>
+      <span className='flex w-5 shrink-0 justify-center' aria-hidden='true'>
+        <Icon className='size-4.5 shrink-0 text-accent/70 burgundy:text-gold/70' />
+      </span>
+      <div className='flex min-w-0'>{children}</div>
+    </div>
+  )
+}
+
+function Missing({ children }: { children: ReactNode }) {
+  return <span className='text-muted italic'>{children}</span>
+}
+
+function formatDate(iso: string) {
+  return new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso))
+}
+
+function ConfirmDelete({ item, onBack, onClose, onDeleted, onStale }: {
+  item: Item
+  onBack: () => void
+  onClose: () => void
+  onDeleted?: (id: string) => void
+  onStale?: () => void
+}) {
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function remove() {
+    setDeleting(true)
+    setError(null)
+    try {
+      await itemsApi.remove(item.id)
+      onDeleted?.(item.id)
+      onClose()
+    } catch (err) {
+      setDeleting(false)
+      setError(err instanceof Error ? err.message : 'Something went wrong')
+      // Reserved meanwhile (409) or already gone (404): the list is out of date
+      if (err instanceof ApiError && (err.status === 409 || err.status === 404)) onStale?.()
+    }
+  }
+
+  return (
+    <Modal title='Remove this wish?' onClose={onClose}>
+      <div className='flex flex-col gap-4'>
+        {error && <FormAlert>{error}</FormAlert>}
+        <p className='text-sm text-text sm:text-base'>
+          Remove “
+          <span className='font-semibold break-words'>{item.title}</span>
+          ” from your wishlist? This can’t be undone.
+        </p>
+        <div className='flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
+          <Button type='button' variant='secondary' onClick={onBack}>Cancel</Button>
+          <Button type='button' variant='danger' loading={deleting} onClick={() => void remove()}>Remove</Button>
+        </div>
+      </div>
+    </Modal>
+  )
+}

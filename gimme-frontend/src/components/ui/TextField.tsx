@@ -3,13 +3,15 @@ import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/solid'
 
 type Props = Omit<ComponentProps<'input'>, 'id'> & {
   label: string
+  /** Lighter note after the label, e.g. "optional" → "Note (optional)" */
+  labelNote?: string
   /** All problems with this field; every one is shown, not just the first */
   errors?: string[]
   hint?: string
 }
 
 /** Works with React Hook Form: spread `{...register('field')}` into it (ref is passed through in React 19) */
-export default function TextField({ label, errors = [], hint, type = 'text', className = '', ...props }: Props) {
+export default function TextField({ label, labelNote, errors = [], hint, type = 'text', className = '', ...props }: Props) {
   const id = useId()
   const [revealed, setRevealed] = useState(false)
   const isPassword = type === 'password'
@@ -18,7 +20,10 @@ export default function TextField({ label, errors = [], hint, type = 'text', cla
 
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
-      <label htmlFor={id} className='text-sm font-medium text-text'>{label}</label>
+      <label htmlFor={id} className='text-sm font-medium text-text'>
+        {label}
+        {labelNote && <span className='font-normal text-muted'>{` (${labelNote})`}</span>}
+      </label>
       <div className='relative'>
         <input
           id={id}

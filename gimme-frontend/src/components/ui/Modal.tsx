@@ -7,13 +7,22 @@ type Props = {
   description?: ReactNode
   onClose: () => void
   children: ReactNode
+  /** md: small forms; lg: item form; xl: item details (photo + info side by side) */
+  size?: 'md' | 'lg' | 'xl'
+  /**
+   * The content shows its own heading (item details: the name sits in the info column): the dialog title is
+   * then only announced to screen readers, and the × floats in the corner instead of taking a row.
+   */
+  hideTitle?: boolean
 }
+
+const widths = { md: 'max-w-md', lg: 'max-w-xl', xl: 'max-w-3xl' }
 
 /**
  * Centered dialog over a dimmed backdrop. Closes on Escape, backdrop click or the × button.
  * Styled only with theme tokens, so every theme restyles it.
  */
-export default function Modal({ title, description, onClose, children }: Props) {
+export default function Modal({ title, description, onClose, children, size = 'md', hideTitle = false }: Props) {
   const titleId = useId()
 
   useEffect(() => {
@@ -37,10 +46,10 @@ export default function Modal({ title, description, onClose, children }: Props) 
         role='dialog'
         aria-modal='true'
         aria-labelledby={titleId}
-        className='relative w-full max-w-md rounded-card border border-border bg-surface p-5 text-text shadow-card sm:p-6 funny:border-2'
+        className={`relative max-h-[calc(100dvh-2rem)] w-full ${widths[size]} overflow-y-auto overscroll-contain rounded-card border border-border bg-surface p-5 text-text shadow-card sm:p-6 funny:border-2`}
       >
-        <div className='mb-4 flex items-start justify-between gap-3'>
-          <div className='flex flex-col gap-1'>
+        <div className={hideTitle ? 'absolute top-3 right-3 z-10 sm:top-4 sm:right-4' : 'mb-4 flex items-start justify-between gap-3'}>
+          <div className={hideTitle ? 'sr-only' : 'flex flex-col gap-1'}>
             <h2 id={titleId} className='font-body text-lg font-semibold'>{title}</h2>
             {description && <p className='text-sm text-muted'>{description}</p>}
           </div>
@@ -48,7 +57,7 @@ export default function Modal({ title, description, onClose, children }: Props) 
             type='button'
             onClick={onClose}
             aria-label='Close'
-            className='-mt-1 -mr-1 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted transition-colors hover:bg-surface-2 hover:text-text'
+            className={`flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted transition-colors hover:bg-surface-2 hover:text-text ${hideTitle ? 'bg-surface/80' : '-mt-1 -mr-1'}`}
           >
             <XMarkIcon className='size-5' aria-hidden='true' />
           </button>

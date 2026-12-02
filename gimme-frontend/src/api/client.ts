@@ -23,6 +23,7 @@ export class ApiError extends Error {
 
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+  /** Plain values are sent as JSON; FormData as multipart (the browser sets the boundary header) */
   body?: unknown
   /** Protected endpoint: on 401 try to refresh the session once, then retry. */
   auth?: boolean
@@ -36,12 +37,13 @@ export function setSessionExpiredHandler(handler: (() => void) | null) {
 }
 
 async function send(path: string, { method = 'GET', body }: RequestOptions): Promise<Response> {
+  const isJson = body !== undefined && !(body instanceof FormData)
   try {
     return await fetch(`${API_URL}${path}`, {
       method,
       credentials: 'include',
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: isJson ? { 'Content-Type': 'application/json' } : undefined,
+      body: isJson ? JSON.stringify(body) : (body as FormData | undefined),
     })
   } catch {
     throw new ApiError(0, 'Can\'t reach the server. Check your connection and try again.')
