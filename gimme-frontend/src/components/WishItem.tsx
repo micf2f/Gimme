@@ -107,13 +107,14 @@ export default function WishItem({ item, view, onOpen }: Props) {
           <h3 className={`title-fit line-clamp-2 ${wishTitleClass}`}>
             {item.title}
           </h3>
-          {item.price && (
-            // inline-flex so themes that centre the caption (Rose, Burgundy) centre icon + price together
-            <p className='mt-1 inline-flex items-center gap-1 font-body text-xs font-semibold text-text sm:text-sm'>
-              <PriceIcon className='size-3.5 shrink-0 text-accent sm:size-4' aria-hidden='true' />
-              {formatPrice(item.price)}
-            </p>
-          )}
+          {/* Always a price line ("No price" when missing), like the details dialog.
+              inline-flex so themes that centre the caption (Rose, Burgundy) centre icon + price together */}
+          <p className='mt-1 inline-flex items-center gap-1 font-body text-xs sm:text-sm'>
+            <PriceIcon className='size-3.5 shrink-0 text-accent sm:size-4' aria-hidden='true' />
+            {item.price
+              ? <span className='font-semibold text-text'>{formatPrice(item.price)}</span>
+              : <span className='text-muted italic'>No price</span>}
+          </p>
           {item.isReserved && <ReservedNote />}
         </div>
         <OpenButton item={item} onOpen={onOpen} />
@@ -132,20 +133,21 @@ export default function WishItem({ item, view, onOpen }: Props) {
         <h3 className={`title-fit line-clamp-2 ${wishTitleClass}`}>
           {item.title}
         </h3>
-        {item.price && (
-          <p className='flex items-center gap-1.5 font-body text-sm font-semibold text-text sm:text-base'>
-            <PriceIcon className='size-4 shrink-0 text-accent sm:size-5' aria-hidden='true' />
-            {formatPrice(item.price)}
-          </p>
-        )}
+        {/* Price and shop lines are always there ("No price" / "No link" when missing), like the details dialog */}
+        <p className='flex items-center gap-1.5 font-body text-sm sm:text-base'>
+          <PriceIcon className='size-4 shrink-0 text-accent sm:size-5' aria-hidden='true' />
+          {item.price
+            ? <span className='font-semibold text-text'>{formatPrice(item.price)}</span>
+            : <span className='text-muted italic'>No price</span>}
+        </p>
         {item.isReserved && <ReservedNote />}
-        {item.url && (
-          // Plain text: the whole card opens the details, the real link is "Show in shop" there
-          <p className='inline-flex w-fit max-w-full items-center gap-1.5 text-xs text-muted sm:text-sm'>
-            <LinkIcon className='size-4 shrink-0' aria-hidden='true' />
-            <span className='truncate'>{hostname(item.url)}</span>
-          </p>
-        )}
+        {/* Plain text: the whole card opens the details, the real link is "Show in shop" there */}
+        <p className='inline-flex w-fit max-w-full items-center gap-1.5 text-xs text-muted sm:text-sm'>
+          <LinkIcon className='size-4 shrink-0' aria-hidden='true' />
+          {item.url
+            ? <span className='truncate'>{hostname(item.url)}</span>
+            : <span className='italic'>No link</span>}
+        </p>
       </div>
       <OpenButton item={item} onOpen={onOpen} />
     </article>
