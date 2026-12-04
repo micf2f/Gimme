@@ -1,0 +1,333 @@
+import { DEFAULT_THEME, type ThemeId } from '../../config/themes.js'
+import { escapeHtml, responsiveCss } from './layout.js'
+
+/**
+ * Guest reservation emails wear the OWNER's wishlist theme (the one the guest saw on the share page),
+ * unlike account emails (password reset, "wishlist deleted"), which keep the dark Gimme look (layout.ts).
+ * Colours and corner styles mirror the frontend tokens (gimme-frontend/src/index.css): keep them in sync.
+ * Email limits: Gmail ignores web fonts (Apple Mail / iOS load them), so every display font has a close
+ * fallback; background patterns are left out; SVG icons don't work, so photo-less wishes show a symbol.
+ */
+
+type EmailTheme = {
+  page: string
+  card: string
+  /** Tinted boxes (note, photo placeholder) */
+  soft: string
+  text: string
+  muted: string
+  accent: string
+  /** Text on the accent button */
+  onAccent: string
+  border: string
+  /** Corners in px (cards / buttons), the theme's one corner style */
+  radius: number
+  buttonRadius: number
+  /** Display font with email-safe fallbacks; Google Fonts family for clients that load web fonts */
+  display: string
+  googleFont: string
+  /** Extra style for display text (Matcha's tracked capitals, …) */
+  displayStyle?: string
+  /** Scales display-font sizes (thin scripts like Great Vibes read small) */
+  displayScale?: number
+  /** Stands in for the theme's icon when a wish has no photo */
+  symbol: string
+}
+
+const body = `'Onest', 'Segoe UI', Helvetica, Arial, sans-serif`
+
+const emailThemes: Record<ThemeId, EmailTheme> = {
+  pink: {
+    page: '#fff0f5',
+    card: '#ffffff',
+    soft: '#ffe4ef',
+    text: '#4a1d3f',
+    muted: '#9d6b8c',
+    accent: '#ec4899',
+    onAccent: '#ffffff',
+    border: '#fbcfe8',
+    radius: 0,
+    buttonRadius: 0,
+    display: `'Pacifico', 'Brush Script MT', 'Segoe Script', cursive`,
+    googleFont: 'Pacifico',
+    symbol: '♥',
+  },
+  mono: {
+    page: '#f4f4f4',
+    card: '#ffffff',
+    soft: '#f4f4f4',
+    text: '#111111',
+    muted: '#737373',
+    accent: '#a8844a',
+    onAccent: '#ffffff',
+    border: '#e5e5e5',
+    radius: 0,
+    buttonRadius: 0,
+    display: `'Yeseva One', Georgia, 'Times New Roman', serif`,
+    googleFont: 'Yeseva+One',
+    symbol: '★',
+  },
+  strict: {
+    page: '#0f1115',
+    card: '#171a21',
+    soft: '#20242d',
+    text: '#e6e8ec',
+    muted: '#8b93a3',
+    accent: '#7aa2d6',
+    onAccent: '#0f1115',
+    border: '#2a2f3a',
+    radius: 6,
+    buttonRadius: 6,
+    display: `'IBM Plex Sans', 'Segoe UI', Helvetica, Arial, sans-serif`,
+    googleFont: 'IBM+Plex+Sans:wght@600',
+    displayStyle: 'font-weight:600;letter-spacing:-0.01em;',
+    symbol: '◆',
+  },
+  neon: {
+    page: '#0b0b14',
+    card: '#12121f',
+    soft: '#1b1b2e',
+    text: '#e8e8ff',
+    muted: '#8f8fb8',
+    accent: '#22d3ee',
+    onAccent: '#0b0b14',
+    border: '#2c2c4a',
+    radius: 0,
+    buttonRadius: 0,
+    display: `'Tektur', 'Trebuchet MS', Verdana, sans-serif`,
+    googleFont: 'Tektur:wght@700',
+    displayStyle: 'font-weight:700;letter-spacing:0.04em;text-transform:uppercase;',
+    symbol: '⚡',
+  },
+  funny: {
+    page: '#fffbea',
+    card: '#ffffff',
+    soft: '#fff1b8',
+    text: '#2b2350',
+    muted: '#6b5f9a',
+    accent: '#ef4623',
+    onAccent: '#ffffff',
+    border: '#2b2350',
+    radius: 20,
+    buttonRadius: 16,
+    display: `'Nunito', 'Trebuchet MS', Verdana, sans-serif`,
+    googleFont: 'Nunito:wght@800',
+    displayStyle: 'font-weight:800;',
+    symbol: '🎂',
+  },
+  forest: {
+    page: '#ece4d6',
+    card: '#e4d9c6',
+    soft: '#d9ccb5',
+    text: '#34372a',
+    muted: '#7b7663',
+    accent: '#4d5a3c',
+    onAccent: '#f1ebdf',
+    border: '#d3c6ae',
+    radius: 14,
+    buttonRadius: 10,
+    display: `'Forum', Georgia, 'Times New Roman', serif`,
+    googleFont: 'Forum',
+    displayStyle: 'text-transform:uppercase;letter-spacing:0.12em;',
+    symbol: '☀',
+  },
+  sky: {
+    page: '#cfe8f9',
+    card: '#ffffff',
+    soft: '#eaf5fd',
+    text: '#1f3a52',
+    muted: '#6a8aa5',
+    accent: '#2f8fd8',
+    onAccent: '#ffffff',
+    border: '#c4dff2',
+    radius: 20,
+    buttonRadius: 999,
+    display: `'Shantell Sans', 'Comic Sans MS', 'Trebuchet MS', sans-serif`,
+    googleFont: 'Shantell+Sans:wght@700',
+    displayStyle: 'font-weight:700;',
+    symbol: '☁',
+  },
+  burgundy: {
+    page: '#1a050c',
+    card: '#33101c',
+    soft: '#431727',
+    text: '#f7e9e1',
+    muted: '#cba2aa',
+    accent: '#d6b27c',
+    onAccent: '#2a0812',
+    border: '#5a3a2c',
+    radius: 6,
+    buttonRadius: 6,
+    display: `'Great Vibes', 'Segoe Script', 'Brush Script MT', cursive`,
+    googleFont: 'Great+Vibes',
+    displayScale: 1.3,
+    symbol: '✦',
+  },
+}
+
+/** Display-font size in px for this theme */
+const ds = (t: EmailTheme, px: number) => Math.round(px * (t.displayScale ?? 1))
+
+export const emailTheme = (id: ThemeId | null | undefined): EmailTheme => emailThemes[id ?? DEFAULT_THEME] ?? emailThemes[DEFAULT_THEME]
+
+export type WishCardInput = {
+  title: string
+  ownerNickname: string
+  /** Absolute photo URL or null */
+  imageUrl: string | null
+  /** Already formatted, e.g. "~850 UAH" */
+  price: string | null
+  url: string | null
+  note: string | null
+}
+
+const NOTE_MAX = 220
+
+const hostname = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
+
+/** Long notes are cut: the whole note is one click away on the wishlist */
+export const shortNote = (note: string) => note.length > NOTE_MAX ? `${note.slice(0, NOTE_MAX).trimEnd()}…` : note
+
+/** The wish as a card: photo (or the theme symbol), name, "from …'s wishlist", price, shop link, note */
+export function themedWishCard(t: EmailTheme, wish: WishCardInput): string {
+  const title = escapeHtml(wish.title)
+  const photo = wish.imageUrl
+    ? `<img src="${escapeHtml(wish.imageUrl)}" alt="${title}" width="220" style="display:block;width:220px;max-width:100%;height:auto;margin:0 auto;border-radius:${Math.min(t.radius, 12)}px;border:0;">`
+    : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" width="120" height="120" style="background:${t.soft};border-radius:${Math.min(t.radius, 12)}px;"><tr><td align="center" valign="middle" style="font-size:44px;line-height:1;color:${t.accent};">${t.symbol}</td></tr></table>`
+
+  const lines: string[] = []
+  if (wish.price) {
+    lines.push(`<div style="font-family:${body};font-size:18px;font-weight:700;color:${t.text};padding-top:10px;">${escapeHtml(wish.price)}</div>`)
+  }
+  if (wish.url) {
+    lines.push(`<div style="font-family:${body};font-size:14px;padding-top:6px;"><a href="${escapeHtml(wish.url)}" target="_blank" style="color:${t.accent};text-decoration:underline;font-weight:600;">Show in shop&nbsp;&#8599;</a> <span style="color:${t.muted};">&middot; ${escapeHtml(hostname(wish.url))}</span></div>`)
+  }
+  const note = wish.note
+    ? `<tr><td style="padding:14px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${t.soft};border-radius:${Math.min(t.radius, 10)}px;"><tr><td style="padding:10px 14px;font-family:${body};font-size:14px;line-height:1.5;color:${t.text};text-align:left;white-space:pre-line;">${escapeHtml(shortNote(wish.note))}</td></tr></table></td></tr>`
+    : ''
+
+  return `
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid ${t.border};border-radius:${t.radius}px;background:${t.card};">
+  <tr>
+    <td align="center" class="m-card" style="padding:18px 18px 18px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr><td align="center">${photo}</td></tr>
+        <tr>
+          <td align="center" style="padding-top:14px;">
+            <div style="font-family:${t.display};font-size:${ds(t, 22)}px;line-height:1.35;color:${t.text};${t.displayStyle ?? ''}">${title}</div>
+            <div style="font-family:${body};font-size:13px;color:${t.muted};padding-top:4px;">from ${escapeHtml(wish.ownerNickname)}’s wishlist</div>
+            ${lines.join('')}
+          </td>
+        </tr>
+        ${note}
+      </table>
+    </td>
+  </tr>
+</table>`
+}
+
+type ThemedLayoutInput = {
+  theme: EmailTheme
+  subject: string
+  preview: string
+  heading: string
+  intro: string
+  /** Usually a themedWishCard */
+  details?: string
+  button?: { label: string, href: string }
+  /** Small muted line(s) under the button (HTML) */
+  note?: string
+  footer: string
+}
+
+/** Same structure as layout.ts (one column, card, one button), in the wishlist's colours, fonts and corners */
+export function renderThemedEmail({ theme: t, subject, preview, heading, intro, details, button, note, footer }: ThemedLayoutInput): string {
+  const row = (content: string, style: string, className = '') => `
+                <tr>
+                  <td align="center"${className ? ` class="${className}"` : ''} style="${style}">
+                    ${content}
+                  </td>
+                </tr>`
+
+  const buttonHtml = button
+    ? `<table role="presentation" class="m-btn-wrap" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td align="center" bgcolor="${t.accent}" style="border-radius:${t.buttonRadius}px;">
+                          <a href="${escapeHtml(button.href)}" target="_blank" class="m-btn" style="display:inline-block;padding:14px 30px;font-family:${body};font-size:16px;font-weight:700;color:${t.onAccent};text-decoration:none;border-radius:${t.buttonRadius}px;">
+                            ${button.label}
+                          </a>
+                        </td>
+                      </tr>
+                    </table>`
+    : ''
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>${escapeHtml(subject)}</title>
+<!-- Loaded by clients that allow web fonts (Apple Mail, iOS); others (e.g. Gmail) use the fallbacks -->
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;700&family=${t.googleFont}&display=swap" rel="stylesheet">
+${responsiveCss}
+</head>
+<body style="margin:0;padding:0;background:${t.page};">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preview)}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${t.page};">
+    <tr>
+      <td align="center" class="m-outer" style="padding:32px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;border-radius:${t.radius}px;overflow:hidden;border:1px solid ${t.border};background:${t.card};">
+
+          <!-- wordmark in the theme's display font -->
+          <tr>
+            <td align="center" class="m-head" style="padding:26px 24px 0;">
+              <div style="font-family:${t.display};font-size:${ds(t, 30)}px;line-height:1.3;color:${t.accent};${t.displayStyle ?? ''}">Gimme!</div>
+              <div style="width:36px;height:2px;background:${t.accent};margin:10px auto 0;font-size:0;line-height:0;">&nbsp;</div>
+            </td>
+          </tr>
+
+          <tr>
+            <td class="m-body" style="padding:24px 28px 30px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${
+                row(heading, `font-family:${t.display};font-size:${ds(t, 26)}px;line-height:1.3;color:${t.text};padding:0 0 10px;${t.displayStyle ?? ''}`, t.displayScale ? 'm-h1-script' : 'm-h1')
+              }${
+                row(intro, `font-family:${body};font-size:16px;line-height:1.6;color:${t.text};padding:0 0 24px;`, 'm-intro')
+              }${
+                details ? row(details, 'padding:0 0 26px;') : ''
+              }${
+                button ? row(buttonHtml, 'padding:0 0 20px;') : ''
+              }${
+                note ? row(note, `font-family:${body};font-size:14px;line-height:1.5;color:${t.muted};padding:0;`) : ''
+              }
+              </table>
+            </td>
+          </tr>
+        </table>
+
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+          <tr>
+            <td align="center" style="padding:22px 16px 0;font-family:${body};font-size:13px;line-height:1.6;color:${t.muted};">
+              ${footer}
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:10px 16px 0;font-family:${body};font-size:12px;color:${t.muted};">
+              Gimme &middot; wishlists made simple
+            </td>
+          </tr>
+        </table>
+
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`
+}

@@ -4,12 +4,15 @@ import { RESERVATION_CONFIRM_TTL_MS, RESERVATIONS_PER_EMAIL } from '../config/li
 import { AppError } from '../errors/AppError.js'
 import { mailer, type MailMessage } from '../mail/mailer.js'
 import { confirmReservationEmail, reservedEmail, wishlistDeletedEmail } from '../mail/templates/reservation.js'
-import { Item } from '../models/item.js'
+import { DEFAULT_THEME, type ThemeId } from '../config/themes.js'
+import { Item, type ItemDoc } from '../models/item.js'
 import { ReservationQuota } from '../models/reservationQuota.js'
 import { ReservationRequest } from '../models/reservationRequest.js'
 import { User } from '../models/user.js'
 import { Wishlist } from '../models/wishlist.js'
+import { formatPrice } from '../utils/price.js'
 import { generateOpaqueToken, hashToken } from '../utils/tokens.js'
+import { getEmailPhoto } from './imageService.js'
 import { findWishlistBySlug } from './shareService.js'
 
 /**
@@ -25,6 +28,8 @@ export type ReservationResult = {
   ownerNickname: string
   /** For the "open the wishlist" link on the result page */
   shareSlug: string
+  /** The wishlist's theme: the confirm / cancel pages look like the list (and the email) */
+  theme: ThemeId
 }
 
 const ownListError = () => new AppError(403, 'You can’t reserve wishes from your own list')
@@ -32,9 +37,50 @@ const takenError = () => new AppError(409, 'Someone has already reserved this wi
 
 const wishlistLink = (slug: string) => `${env.CLIENT_URL}/share/${slug}`
 
-/** Not awaited by callers that must answer the same way whatever happens; failures only go to the log */
-const sendLater = (message: MailMessage, what: string) => {
-  mailer.send(message).catch(error => console.error(`Failed to send ${what} email:`, error))
+const PHOTO_CID = 'wish-photo@gimme'
+
+type WishEmail = {
+  wish: ReturnType<typeof wishForEmail>
+  inlineImages: NonNullable<MailMessage['inlineImages']>
+}
+
+/** What the themed emails show about a wish (same info as its card on the wishlist) */
+const wishForEmail = (
+  item: Pick<ItemDoc, 'title' | 'price' | 'url' | 'note'>,
+  owner: { nickname: string, theme?: ThemeId | null },
+  hasPhoto: boolean,
+) => ({
+  title: item.title,
+  ownerNickname: owner.nickname,
+  theme: owner.theme ?? null,
+  // The photo travels inside the email: mail apps can't load it from a localhost / private API
+  imageUrl: hasPhoto ? `cid:${PHOTO_CID}` : null,
+  price: item.price ? formatPrice(item.price) : null,
+  url: item.url ?? null,
+  note: item.note ?? null,
+})
+
+/** The wish for an email, with its photo attached (or the theme symbol if the photo can't be read) */
+const loadWishEmail = async (
+  item: Pick<ItemDoc, 'title' | 'imageId' | 'price' | 'url' | 'note'>,
+  owner: { nickname: string, theme?: ThemeId | null },
+): Promise<WishEmail> => {
+  const photo = await getEmailPhoto(item.imageId)
+  return {
+    wish: wishForEmail(item, owner, Boolean(photo)),
+    inlineImages: photo ? [{ cid: PHOTO_CID, filename: 'wish.jpg', contentType: 'image/jpeg', content: photo }] : [],
+  }
+}
+
+/**
+ * Not awaited by callers that must answer the same way whatever happens; failures only go to the log.
+ * Takes a builder so slow parts (the photo) happen after the response, too.
+ */
+const sendLater = (build: () => Promise<MailMessage> | MailMessage, what: string) => {
+  Promise.resolve()
+    .then(build)
+    .then(message => mailer.send(message))
+    .catch(error => console.error(`Failed to send ${what} email:`, error))
 }
 
 /** Takes one of the guest's 3 slots in this wishlist, atomically. false = limit reached. */
@@ -74,7 +120,7 @@ export const requestReservation = async (slug: string, itemId: string, email: st
     throw takenError()
   }
 
-  const owner = await User.findById(wishlist.ownerId).select('nickname').lean()
+  const owner = await User.findById(wishlist.ownerId).select('nickname theme').lean()
   if (!owner) {
     throw new AppError(404, 'Wishlist not found')
   }
@@ -90,14 +136,17 @@ export const requestReservation = async (slug: string, itemId: string, email: st
     expiresAt: new Date(Date.now() + RESERVATION_CONFIRM_TTL_MS),
   })
 
-  sendLater({
-    to: email,
-    ...confirmReservationEmail({
-      title: item.title,
-      ownerNickname: owner.nickname,
-      link: `${env.CLIENT_URL}/reservations/confirm?token=${encodeURIComponent(token)}`,
-      validFor: '24 hours',
-    }),
+  sendLater(async () => {
+    const { wish, inlineImages } = await loadWishEmail(item, owner)
+    return {
+      to: email,
+      ...confirmReservationEmail({
+        ...wish,
+        link: `${env.CLIENT_URL}/reservations/confirm?token=${encodeURIComponent(token)}`,
+        validFor: '24 hours',
+      }),
+      inlineImages,
+    }
   }, 'reservation confirm')
 }
 
@@ -110,11 +159,16 @@ export const confirmReservation = async (token: string): Promise<ReservationResu
 
   const item = await Item.findById(request.itemId).lean()
   const wishlist = item && await Wishlist.findById(item.wishlistId).lean()
-  const owner = wishlist && await User.findById(wishlist.ownerId).select('email nickname').lean()
+  const owner = wishlist && await User.findById(wishlist.ownerId).select('email nickname theme').lean()
   if (!item || !wishlist || !owner) {
     throw new AppError(404, 'This wish is no longer on the list')
   }
-  const result: ReservationResult = { itemTitle: item.title, ownerNickname: owner.nickname, shareSlug: wishlist.shareSlug }
+  const result: ReservationResult = {
+    itemTitle: item.title,
+    ownerNickname: owner.nickname,
+    shareSlug: wishlist.shareSlug,
+    theme: owner.theme ?? DEFAULT_THEME,
+  }
 
   if (owner.email === request.email) {
     throw ownListError()
@@ -140,15 +194,17 @@ export const confirmReservation = async (token: string): Promise<ReservationResu
     throw takenError()
   }
 
-  sendLater({
-    to: request.email,
-    ...reservedEmail({
-      title: reserved.title,
-      ownerNickname: owner.nickname,
-      url: reserved.url ?? null,
-      cancelLink: `${env.CLIENT_URL}/reservations/cancel?token=${encodeURIComponent(cancelToken)}`,
-      wishlistLink: wishlistLink(wishlist.shareSlug),
-    }),
+  sendLater(async () => {
+    const { wish, inlineImages } = await loadWishEmail(reserved, owner)
+    return {
+      to: request.email,
+      ...reservedEmail({
+        ...wish,
+        cancelLink: `${env.CLIENT_URL}/reservations/cancel?token=${encodeURIComponent(cancelToken)}`,
+        wishlistLink: wishlistLink(wishlist.shareSlug),
+      }),
+      inlineImages,
+    }
   }, 'reservation confirmed')
 
   return result
@@ -166,9 +222,31 @@ export const cancelReservation = async (token: string): Promise<ReservationResul
   }
   await releaseQuota(item.wishlistId, item.reservation.email)
 
+  return describeItem(item)
+}
+
+/** What the result pages show about a wish's list */
+const describeItem = async (item: Pick<ItemDoc, 'title' | 'wishlistId'>): Promise<ReservationResult> => {
   const wishlist = await Wishlist.findById(item.wishlistId).select('shareSlug ownerId').lean()
-  const owner = wishlist && await User.findById(wishlist.ownerId).select('nickname').lean()
-  return { itemTitle: item.title, ownerNickname: owner?.nickname ?? '', shareSlug: wishlist?.shareSlug ?? '' }
+  const owner = wishlist && await User.findById(wishlist.ownerId).select('nickname theme').lean()
+  return {
+    itemTitle: item.title,
+    ownerNickname: owner?.nickname ?? '',
+    shareSlug: wishlist?.shareSlug ?? '',
+    theme: owner?.theme ?? DEFAULT_THEME,
+  }
+}
+
+/**
+ * Read-only look at a cancel link, so the cancel page can show the wish (in its list's theme) before the
+ * guest clicks. Changes nothing, so a mail scanner reaching it is harmless.
+ */
+export const describeCancelLink = async (token: string): Promise<ReservationResult> => {
+  const item = await Item.findOne({ 'reservation.cancelTokenHash': hashToken(token) }).select('title wishlistId').lean()
+  if (!item) {
+    throw new AppError(400, 'This reservation was already cancelled')
+  }
+  return describeItem(item)
 }
 
 /** Owner removed a wish: its pending requests can never be confirmed */
@@ -196,7 +274,7 @@ export const clearReservationsForOwner = async (ownerId: Types.ObjectId, ownerNi
 
   return () => {
     for (const [email, titles] of titlesByEmail) {
-      sendLater({ to: email, ...wishlistDeletedEmail({ ownerNickname, titles }) }, 'wishlist deleted')
+      sendLater(() => ({ to: email, ...wishlistDeletedEmail({ ownerNickname, titles }) }), 'wishlist deleted')
     }
   }
 }

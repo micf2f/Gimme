@@ -16,6 +16,11 @@ export const confirmReservation = async (req: Request, res: Response) => {
   res.status(200).json({ data: result })
 }
 
+export const describeCancelLink = async (req: Request, res: Response) => {
+  const result = await reservationService.describeCancelLink(req.body.token)
+  res.status(200).json({ data: result })
+}
+
 export const cancelReservation = async (req: Request, res: Response) => {
   const result = await reservationService.cancelReservation(req.body.token)
   res.status(200).json({ data: result })

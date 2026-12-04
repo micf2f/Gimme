@@ -215,6 +215,26 @@ export const getImage = async (id: string) => {
   return { contentType: image.contentType, data: Buffer.from(image.data.buffer) }
 }
 
+/**
+ * A copy of a stored photo for emails: JPEG (Outlook can't show WebP), 440px wide = sharp at the card's
+ * 220px on retina screens. null if the image is gone or unreadable: the email then shows the theme symbol.
+ */
+export const getEmailPhoto = async (id: Types.ObjectId | string | null | undefined): Promise<Buffer | null> => {
+  if (!id) return null
+  try {
+    const image = await Image.findById(id).select('data').lean()
+    if (!image) return null
+    return await sharp(Buffer.from(image.data.buffer))
+      .resize({ width: 440, height: 880, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality: 80, mozjpeg: true })
+      .toBuffer()
+  } catch (error) {
+    console.error('Could not prepare a photo for an email:', error)
+    return null
+  }
+}
+
 export const deleteImage = async (id: Types.ObjectId | string | null | undefined) => {
   if (id) {
     await Image.deleteOne({ _id: id })

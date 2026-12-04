@@ -163,6 +163,7 @@ The password (or its hash) is never returned.
 | GET | `/share/:slug` | — | Guest view of a wishlist (by share link) |
 | POST | `/share/:slug/items/:itemId/reservation` | — | Guest asks to reserve a wish → "confirm" email |
 | POST | `/reservations/confirm` | — | Confirm a reservation (token from the email) |
+| POST | `/reservations/cancel/info` | — | Read-only: which wish a cancel link is for (shown before the click) |
 | POST | `/reservations/cancel` | — | Cancel a reservation (token from the email) |
 | GET | `/images/:id` | — | Item photo (WebP) |
 | GET | `/health` | — | Liveness check |
@@ -470,7 +471,8 @@ Public. If the guest is logged in as the list's owner, it's refused.
 ```
 
 ```ts
-type ReservationResult = { itemTitle: string, ownerNickname: string, shareSlug: string }
+type ReservationResult = { itemTitle: string, ownerNickname: string, shareSlug: string, theme: ThemeId }
+// theme = the wishlist owner's theme: the confirm / cancel pages are shown in it
 ```
 
 | Status | Body |
@@ -481,6 +483,15 @@ type ReservationResult = { itemTitle: string, ownerNickname: string, shareSlug: 
 | 404 | `"This wish is no longer on the list"` |
 | 409 | `"Someone has already reserved this wish"` / `"You’ve already reserved this wish"` / `"You can reserve up to 3 wishes from one list"` |
 | 429 | Too many requests (30 / 15 min / IP, for both confirm and cancel) |
+
+### `POST /reservations/cancel/info`
+
+Same body as cancel. Changes nothing: lets the cancel page show the wish, in its list's theme, before the guest clicks.
+
+| Status | Body |
+|---|---|
+| **200** | `{ "data": ReservationResult }` |
+| 400 | `"This reservation was already cancelled"` (or a wrong link) |
 
 ### `POST /reservations/cancel`
 

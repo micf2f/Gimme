@@ -26,7 +26,10 @@ Validated with zod in `src/config/env.ts` (server exits on missing/invalid value
 - `NODE_ENV` — `production` makes cookies `secure`
 - `TRUST_PROXY` — number of reverse proxies (default 0); passed to `app.set('trust proxy')` so rate limiting sees real IPs
 - Mail (optional): `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT` (default 587; 465 = TLS), `SMTP_USER`, `SMTP_PASS`. Without `SMTP_HOST`, `src/mail/mailer.ts` prints emails (including reset links) to the server console.
-  Email HTML lives in `src/mail/templates/`: `layout.ts` = the shared look (dark card, gift icon, one gold button, `renderEmail` + `wishCard` + `plainText`), every email uses it (`passwordReset.ts`, `reservation.ts`). New emails: build them with `renderEmail`, always with a plain-text version. Its fonts are Onest + Yeseva One, same as the app; every font must support Cyrillic (Ukrainian/Russian nicknames and wish names).
+  Email HTML lives in `src/mail/templates/`, two looks:
+  - `layout.ts` (`renderEmail` + `plainText`) = the dark Gimme look (gift icon, one gold button). Account emails use it: password reset, "this wishlist was deleted". Don't restyle it.
+  - `themedLayout.ts` (`renderThemedEmail` + `themedWishCard`) = the OWNER's wishlist theme (8 palettes copied from the frontend's `index.css`, keep in sync). Guest reservation emails use it: "confirm" and "reserved for you", each with a card of the wish (photo attached inline as `cid:` JPEG via `imageService.getEmailPhoto`, so it shows without a public image URL; name, "from X's wishlist", price, shop link, note cut at 220 chars). Gmail ignores web fonts, so each display font has close fallbacks; no background patterns; a photo-less wish shows a text symbol (no SVG in email).
+  Always send a plain-text version too. Every font must support Cyrillic (Ukrainian/Russian nicknames and wish names).
 
 ## Architecture
 
@@ -68,7 +71,7 @@ Requests go `routes/` → `controllers/` → `services/` → `models/`. Request 
 - `POST /share/:slug/items/:itemId/reservation` `{ email }` (public, 10/hour/IP, `optionalUser`) → 202 + "confirm" email.
 
 ### Reservations (`reservationService`, routes `/reservations`)
-- Flow: request → "confirm" email (24 h link, `reservationrequests`, newest per item+email only) → `POST /reservations/confirm { token }` → item.reservation set atomically (`reservation: null` filter: first confirm wins) → "reserved for you" email with a never-expiring cancel link → `POST /reservations/cancel { token }` (finds the item by `reservation.cancelTokenHash`, sparse unique index). Confirm/cancel are POSTs from frontend pages because mail scanners open GET links. Both 30/15 min/IP.
+- Flow: request → "confirm" email (24 h link, `reservationrequests`, newest per item+email only) → `POST /reservations/confirm { token }` → item.reservation set atomically (`reservation: null` filter: first confirm wins) → "reserved for you" email with a never-expiring cancel link → `POST /reservations/cancel { token }` (finds the item by `reservation.cancelTokenHash`, sparse unique index). Confirm/cancel are POSTs from frontend pages because mail scanners open GET links. Read-only `POST /reservations/cancel/info { token }` describes a cancel link before the click. Results include the owner's `theme` (pages show it). All 30/15 min/IP.
 - 3 per email per wishlist: `reservationquotas` counter taken by a conditional upsert (`count < 3`; at the limit the upsert hits the unique index → E11000 = limit). Released on cancel and when the item update loses a race. Emails are normalized (trim + lowercase) in the zod schema.
 - Owner can't reserve: logged-in owner → 403 at request; owner's email → 403 only at confirm (so the public request never reveals whose email it is).
 - Item delete drops its pending requests. Account deletion: `clearReservationsForOwner` (before items are deleted) collects reserved items per guest email, deletes requests + quotas, and returns a sender that emails each guest once ("this wishlist was deleted") after the user is gone.

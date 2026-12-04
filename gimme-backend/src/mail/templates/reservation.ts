@@ -1,24 +1,37 @@
-import { c, escapeHtml, plainText, renderEmail, textLink, wishCard } from './layout.js'
+import type { ThemeId } from '../../config/themes.js'
+import { c, escapeHtml, plainText, renderEmail, serif } from './layout.js'
+import { emailTheme, renderThemedEmail, shortNote, themedWishCard, type WishCardInput } from './themedLayout.js'
 
-/** Guest emails for reservations, in the same look as the password reset email (layout.ts) */
+/**
+ * Guest emails for reservations. Confirm + "reserved for you" wear the owner's wishlist theme with a card of
+ * the wish (themedLayout.ts); "wishlist deleted" is an account email in the dark Gimme look (layout.ts).
+ */
 
-type Wish = {
-  /** Wish name */
-  title: string
-  /** Owner's nickname, for "from Meow's wishlist" */
-  ownerNickname: string
-}
+/** The wish as shown in the card, plus the owner's theme */
+type Wish = WishCardInput & { theme: ThemeId | null }
 
 const fromList = (ownerNickname: string) => `from ${ownerNickname}’s wishlist`
 
+/** Plain-text lines describing the wish (for clients without HTML) */
+const wishText = (wish: Wish) => [
+  `${wish.title} (${fromList(wish.ownerNickname)})`,
+  ...(wish.price ? [`Price: ${wish.price}`] : []),
+  ...(wish.url ? [`Where to buy it: ${wish.url}`] : []),
+  ...(wish.note ? [`Note: ${shortNote(wish.note)}`] : []),
+]
+
 /** 1. "Confirm your reservation": the wish is NOT held until the guest clicks */
-export function confirmReservationEmail({ title, ownerNickname, link, validFor }: Wish & { link: string, validFor: string }) {
+export function confirmReservationEmail(wish: Wish & { link: string, validFor: string }) {
+  const { title, link, validFor } = wish
+  const theme = emailTheme(wish.theme)
   const subject = `Confirm your reservation: ${title}`
 
   const text = plainText([
     'Hi!',
     '',
-    `You asked to reserve "${title}" ${fromList(ownerNickname)} on Gimme.`,
+    'You asked to reserve this gift on Gimme:',
+    ...wishText(wish),
+    '',
     `Open this link to confirm (valid for ${validFor}):`,
     link,
     '',
@@ -26,14 +39,15 @@ export function confirmReservationEmail({ title, ownerNickname, link, validFor }
     'If you didn\'t ask for this, just ignore this email. Nothing will be reserved.',
   ])
 
-  const html = renderEmail({
+  const html = renderThemedEmail({
+    theme,
     subject,
     preview: `One click to reserve "${title}". The link is valid for ${validFor}.`,
     heading: 'Confirm your reservation',
     intro: 'You’re one click away from reserving this gift.<br>Until you confirm, someone else can still take it.',
-    details: wishCard(escapeHtml(title), escapeHtml(fromList(ownerNickname))),
+    details: themedWishCard(theme, wish),
     button: { label: 'Confirm reservation', href: link },
-    note: `The link works once and is valid for <strong style="color:${c.text};">${validFor}</strong>.`,
+    note: `The link works once and is valid for <strong style="color:${theme.text};">${validFor}</strong>.`,
     footer: 'If you didn’t ask for this, just ignore this email.<br>Nothing will be reserved.',
   })
 
@@ -41,20 +55,16 @@ export function confirmReservationEmail({ title, ownerNickname, link, validFor }
 }
 
 /** 2. "Reserved for you", with the cancel button (the link never expires) */
-export function reservedEmail({ title, ownerNickname, url, cancelLink, wishlistLink }: Wish & {
-  /** The shop link of the wish, if the owner added one */
-  url: string | null
-  cancelLink: string
-  wishlistLink: string
-}) {
+export function reservedEmail(wish: Wish & { cancelLink: string, wishlistLink: string }) {
+  const { title, ownerNickname, cancelLink, wishlistLink } = wish
+  const theme = emailTheme(wish.theme)
   const subject = `Reserved for you: ${title}`
 
   const text = plainText([
-    'Done!',
+    'Done! This gift is now reserved for you:',
+    ...wishText(wish),
     '',
-    `"${title}" ${fromList(ownerNickname)} is now reserved for you.`,
     `${ownerNickname} will see that it's reserved, but never by whom. It stays a surprise.`,
-    ...(url ? ['', `Where to buy it: ${url}`] : []),
     `The wishlist: ${wishlistLink}`,
     '',
     'Changed your mind? Cancel the reservation here, so someone else can take it:',
@@ -63,15 +73,14 @@ export function reservedEmail({ title, ownerNickname, url, cancelLink, wishlistL
     'Keep this email: it\'s the only way to cancel.',
   ])
 
-  const shopLine = url ? `${textLink(escapeHtml(url), 'Show in shop')} &nbsp;&middot;&nbsp; ` : ''
-
-  const html = renderEmail({
+  const html = renderThemedEmail({
+    theme,
     subject,
     preview: `"${title}" is reserved for you. ${ownerNickname} won't find out who.`,
     heading: 'It’s reserved for you!',
     intro: `${escapeHtml(ownerNickname)} will see that this gift is taken,<br>but never by whom. It stays a surprise.`,
-    details: wishCard(escapeHtml(title), escapeHtml(fromList(ownerNickname)))
-      + `<div style="font-family:'Onest', 'Segoe UI', Helvetica, Arial, sans-serif;font-size:14px;line-height:1.5;padding-top:12px;">${shopLine}${textLink(escapeHtml(wishlistLink), 'Open the wishlist')}</div>`,
+    details: themedWishCard(theme, wish)
+      + `<div style="font-family:'Onest', 'Segoe UI', Helvetica, Arial, sans-serif;font-size:14px;padding-top:14px;"><a href="${escapeHtml(wishlistLink)}" target="_blank" style="color:${theme.accent};text-decoration:underline;font-weight:600;">Open ${escapeHtml(ownerNickname)}’s wishlist</a></div>`,
     button: { label: 'Cancel reservation', href: cancelLink },
     note: 'Changed your mind? The button frees the gift for someone else.<br>It works any time, as long as you keep this email.',
     footer: 'Keep this email: it’s the only way to cancel the reservation.',
@@ -95,7 +104,7 @@ export function wishlistDeletedEmail({ ownerNickname, titles }: { ownerNickname:
   ])
 
   const list = titles
-    .map(title => `<div style="font-family:'Yeseva One', Georgia, 'Times New Roman', serif;font-size:18px;line-height:1.4;color:${c.cream};padding:4px 0;">${escapeHtml(title)}</div>`)
+    .map(title => `<div style="font-family:${serif};font-size:18px;line-height:1.4;color:${c.cream};padding:4px 0;">${escapeHtml(title)}</div>`)
     .join('')
 
   const html = renderEmail({

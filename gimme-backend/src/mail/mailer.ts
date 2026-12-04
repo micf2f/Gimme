@@ -6,6 +6,8 @@ export type MailMessage = {
   subject: string
   text: string
   html?: string
+  /** Files shown inside the HTML via `cid:` (e.g. the wish photo), not as downloads */
+  inlineImages?: { cid: string, filename: string, contentType: string, content: Buffer }[]
 }
 
 type Mailer = { send: (message: MailMessage) => Promise<void> }
@@ -31,8 +33,12 @@ const createSmtpMailer = (host: string): Mailer => {
     .catch((error: Error) => console.error(`Mail: SMTP connection failed (${host}:${env.SMTP_PORT}): ${error.message}`))
 
   return {
-    send: async (message) => {
-      await transport.sendMail({ from: env.MAIL_FROM, ...message })
+    send: async ({ inlineImages, ...message }) => {
+      await transport.sendMail({
+        from: env.MAIL_FROM,
+        ...message,
+        attachments: inlineImages?.map(image => ({ ...image, contentDisposition: 'inline' as const })),
+      })
     },
   }
 }

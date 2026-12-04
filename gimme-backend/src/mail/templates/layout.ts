@@ -57,21 +57,6 @@ const giftIcon = `
   </tr>
 </table>`
 
-/** A wish shown as a small framed card inside an email: name (big) + "from Meow's wishlist" */
-export const wishCard = (title: string, subtitle: string) => `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid ${c.line};border-radius:12px;background:${c.header};">
-  <tr>
-    <td align="center" style="padding:16px 18px;">
-      <div style="font-family:${serif};font-size:20px;line-height:1.3;color:${c.cream};">${title}</div>
-      <div style="font-family:${sans};font-size:14px;line-height:1.5;color:${c.muted};padding-top:4px;">${subtitle}</div>
-    </td>
-  </tr>
-</table>`
-
-/** Muted link in the gold accent, for secondary actions under the button */
-export const textLink = (href: string, label: string) =>
-  `<a href="${href}" target="_blank" style="color:${c.gold};text-decoration:underline;">${label}</a>`
-
 type LayoutInput = {
   /** Plain text, also the <title> */
   subject: string
@@ -81,7 +66,7 @@ type LayoutInput = {
   heading: string
   /** Paragraph(s) under the heading (HTML) */
   intro: string
-  /** Optional block between the intro and the button, e.g. a wishCard (HTML) */
+  /** Optional block between the intro and the button, e.g. a list of wish names (HTML) */
   details?: string
   /** The one gold button */
   button?: { label: string, href: string }
@@ -91,10 +76,29 @@ type LayoutInput = {
   footer: string
 }
 
+/**
+ * Phone layout for both email looks. Inline styles are the desktop/tablet design (max 520px wide);
+ * below 480px these classes tighten padding and shrink headings. Clients without <style> support
+ * simply keep the inline (still fluid) layout.
+ */
+export const responsiveCss = `<style>
+  @media only screen and (max-width: 480px) {
+    .m-outer { padding: 16px 10px !important; }
+    .m-body { padding: 26px 18px 24px !important; }
+    .m-head { padding: 22px 18px 18px !important; }
+    .m-h1 { font-size: 22px !important; }
+    .m-h1-script { font-size: 28px !important; }
+    .m-intro { font-size: 15px !important; padding-bottom: 20px !important; }
+    .m-btn { display: block !important; padding: 14px 18px !important; }
+    .m-btn-wrap { width: 100% !important; }
+    .m-card { padding: 14px !important; }
+  }
+</style>`
+
 export function renderEmail({ subject, preview, heading, intro, details, button, note, footer }: LayoutInput): string {
-  const row = (content: string, style: string) => `
+  const row = (content: string, style: string, className = '') => `
                 <tr>
-                  <td align="center" style="${style}">
+                  <td align="center"${className ? ` class="${className}"` : ''} style="${style}">
                     ${content}
                   </td>
                 </tr>`
@@ -121,18 +125,19 @@ export function renderEmail({ subject, preview, heading, intro, details, button,
 <title>${escapeHtml(subject)}</title>
 <!-- Loaded by clients that allow web fonts (Apple Mail, iOS); others (e.g. Gmail) use the fallbacks -->
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;700&family=Yeseva+One&display=swap" rel="stylesheet">
+${responsiveCss}
 </head>
 <body style="margin:0;padding:0;background:${c.page};">
   <!-- preview text shown next to the subject in the inbox -->
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preview)}</div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${c.page};">
     <tr>
-      <td align="center" style="padding:32px 16px;">
+      <td align="center" class="m-outer" style="padding:32px 16px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;border-radius:18px;overflow:hidden;border:1px solid ${c.line};box-shadow:0 14px 34px -18px rgba(28,27,25,0.45);">
 
           <!-- dark header with the gift icon -->
           <tr>
-            <td align="center" style="background:${c.header};padding:28px 24px 24px;border-bottom:1px solid ${c.line};">
+            <td align="center" class="m-head" style="background:${c.header};padding:28px 24px 24px;border-bottom:1px solid ${c.line};">
               ${giftIcon}
               <div style="font-family:${serif};font-size:28px;line-height:1.2;color:${c.cream};padding-top:12px;">Gimme!</div>
               <div style="width:36px;height:2px;background:${c.gold};margin:12px auto 0;font-size:0;line-height:0;">&nbsp;</div>
@@ -141,11 +146,11 @@ export function renderEmail({ subject, preview, heading, intro, details, button,
 
           <!-- body -->
           <tr>
-            <td style="background:${c.card};padding:36px 32px 32px;">
+            <td class="m-body" style="background:${c.card};padding:36px 32px 32px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${
-                row(heading, `font-family:${serif};font-size:26px;line-height:1.25;color:${c.text};padding:0 0 12px;`)
+                row(heading, `font-family:${serif};font-size:26px;line-height:1.25;color:${c.text};padding:0 0 12px;`, 'm-h1')
               }${
-                row(intro, `font-family:${sans};font-size:16px;line-height:1.6;color:${c.text};padding:0 0 28px;`)
+                row(intro, `font-family:${sans};font-size:16px;line-height:1.6;color:${c.text};padding:0 0 28px;`, 'm-intro')
               }${
                 details ? row(details, 'padding:0 0 28px;') : ''
               }${
