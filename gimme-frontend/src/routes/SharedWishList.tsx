@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useState } from 'react'
-import { useParams } from 'react-router'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/client.ts'
 import type { Item } from '../api/items.ts'
 import { shareApi, type SharedWishlist } from '../api/share.ts'
+import { wishlistApi } from '../api/wishlist.ts'
+import { useAuth } from '../auth/authContext.ts'
 import ItemDialog from '../components/items/ItemDialog.tsx'
 import Button from '../components/ui/Button.tsx'
 import FormAlert from '../components/ui/FormAlert.tsx'
-import { EmptyState, ListSkeleton, WishGrid, WishlistHeading } from '../components/wishlist/WishlistParts.tsx'
+import { AllReserved, EmptyState, ListSkeleton, WishGrid, WishlistHeading } from '../components/wishlist/WishlistParts.tsx'
+import WishToolbar from '../components/wishlist/WishToolbar.tsx'
+import { useWishFilters } from '../components/wishlist/wishFilters.ts'
 import { useAppSettings } from '../theme/settingsContext.ts'
 import ErrorPage from './ErrorPage.tsx'
 
@@ -16,9 +20,14 @@ type State =
   | { status: 'error', message: string }
   | { status: 'ready', wishlist: SharedWishlist }
 
-/** What a guest sees through a share link: read-only, in the owner's theme. Works logged in or not. */
-export default function SharedWishList() {
+/** Remounts per link, so every wishlist opens with default sort/filters and no leftovers from the previous one */
+export default function SharedWishListRoute() {
   const { slug = '' } = useParams()
+  return <SharedWishList key={slug} slug={slug} />
+}
+
+/** What a guest sees through a share link: read-only, in the owner's theme. Works logged in or not. */
+function SharedWishList({ slug }: { slug: string }) {
   const { view, setThemeOverride } = useAppSettings()
 
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -46,8 +55,33 @@ export default function SharedWishList() {
     return () => setThemeOverride(null)
   }, [ownerTheme, setThemeOverride])
 
+  // The owner opened their own share link (to see what friends see): fine, but no reserving.
+  // Asks for the own wishlist (with a session refresh if needed) instead of trusting the public response.
+  const { status: authStatus } = useAuth()
+  const [ownSlug, setOwnSlug] = useState<string | null>(null)
+  useEffect(() => {
+    if (authStatus !== 'authenticated') return
+    let cancelled = false
+    wishlistApi.getMine()
+      .then((mine) => {
+        if (!cancelled) setOwnSlug(mine.shareSlug)
+      })
+      .catch(() => {
+        // Unknown: the backend refuses owners anyway (step 4)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [authStatus])
+  const isOwnList = authStatus === 'authenticated' && ownSlug === slug
+
   const [openId, setOpenId] = useState<string | null>(null)
   const closeDialog = useCallback(() => setOpenId(null), [])
+
+  const items = useMemo(() => state.status === 'ready' ? state.wishlist.items : [], [state])
+  const filters = useWishFilters(items)
+  const openItem = openId ? items.find(item => item.id === openId) : undefined
+  const freeCount = items.filter(item => !item.isReserved).length
 
   if (state.status === 'not-found') {
     return (
@@ -58,10 +92,6 @@ export default function SharedWishList() {
       />
     )
   }
-
-  const items = state.status === 'ready' ? state.wishlist.items : []
-  const openItem = openId ? items.find(item => item.id === openId) : undefined
-  const freeCount = items.filter(item => !item.isReserved).length
 
   return (
     <section>
@@ -104,11 +134,30 @@ export default function SharedWishList() {
         />
       )}
 
-      {state.status === 'ready' && items.length > 0 && (
-        <WishGrid items={items} view={view} onOpen={(item: Item) => setOpenId(item.id)} />
+      {state.status === 'ready' && isOwnList && (
+        <div className='mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control border border-border bg-surface-2 px-4 py-3 text-sm text-muted sm:mb-5 funny:border-2'>
+          <p>This is your wishlist, shown the way your friends see it.</p>
+          {/* Hover line is a bottom border, not text-decoration, so it runs under the arrow too */}
+          <Link to='/wishlist' className='inline-flex shrink-0 items-center gap-1.5 border-b border-transparent font-medium whitespace-nowrap text-accent hover:border-current burgundy:text-gold'>
+            {/* ↖, the mirror of the details' "Show in shop ↗"; drawn by hand to be a little bolder than the heroicon */}
+            <svg className='size-3.5 shrink-0' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2.6' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'>
+              <path d='M18 18 6 6M6 6h9M6 6v9' />
+            </svg>
+            Back to my wishlist
+          </Link>
+        </div>
       )}
 
-      {openItem && <ItemDialog key={openItem.id} item={openItem} guest onClose={closeDialog} />}
+      {state.status === 'ready' && items.length > 0 && (
+        <>
+          <WishToolbar {...filters} />
+          {filters.visible.length > 0
+            ? <WishGrid items={filters.visible} view={view} onOpen={(item: Item) => setOpenId(item.id)} />
+            : <AllReserved onShow={() => filters.setHideReserved(false)} />}
+        </>
+      )}
+
+      {openItem && <ItemDialog key={openItem.id} item={openItem} guest ownList={isOwnList} onClose={closeDialog} />}
     </section>
   )
 }

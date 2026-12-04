@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { Item } from '../../api/items.ts'
 import { useAppSettings } from '../../theme/settingsContext.ts'
 import type { ViewId } from '../../theme/themes.ts'
+import Button from '../ui/Button.tsx'
 import WishItem from '../WishItem.tsx'
 
 /** Pieces shared by the owner's wishlist and the guest page, so both always look the same */
@@ -81,5 +82,14 @@ export function EmptyState({ title, text, children }: { title: string, text: str
       </div>
       {children}
     </div>
+  )
+}
+
+/** "Hide reserved" is on and nothing is left */
+export function AllReserved({ onShow }: { onShow: () => void }) {
+  return (
+    <EmptyState title='Every wish is reserved' text='All the wishes on this list are already taken.'>
+      <Button variant='secondary' onClick={onShow}>Show reserved wishes</Button>
+    </EmptyState>
   )
 }

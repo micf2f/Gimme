@@ -27,6 +27,8 @@ type Props = {
   item?: Item
   /** Guest on a shared wishlist: details only, Reserve instead of Edit / Remove */
   guest?: boolean
+  /** Guest view of the visitor's OWN wishlist: no Reserve button */
+  ownList?: boolean
   onClose: () => void
   onCreated?: (item: Item) => void
   onUpdated?: (item: Item) => void
@@ -41,13 +43,13 @@ type Step = 'details' | 'edit' | 'confirm-delete'
  * One dialog for everything about a wish: details (photo + info), edit form, remove confirmation.
  * Without `item` it's the "add a wish" form. With `guest` it only shows the details, with a Reserve button.
  */
-export default function ItemDialog({ item, guest = false, onClose, onCreated, onUpdated, onDeleted, onStale }: Props) {
+export default function ItemDialog({ item, guest = false, ownList = false, onClose, onCreated, onUpdated, onDeleted, onStale }: Props) {
   const [step, setStep] = useState<Step>('details')
 
   if (guest && item) {
     return (
       <Modal size='xl' title={item.title} hideTitle onClose={onClose}>
-        <ItemDetails item={item} actions={<GuestActions item={item} />} />
+        <ItemDetails item={item} actions={<GuestActions item={item} ownList={ownList} />} />
       </Modal>
     )
   }
@@ -203,13 +205,13 @@ function OwnerActions({ item, onEdit, onDelete }: { item: Item, onEdit: () => vo
     return <LockedNotice>A friend has reserved this wish, so it can’t be edited or removed. You won’t find out who. It’s a surprise!</LockedNotice>
   }
   return (
-    // Side by side when they fit on one line each, stacked otherwise (never a 2-line button)
-    <div className='flex flex-wrap gap-2'>
-      <Button onClick={onEdit} className='flex-1 basis-32 whitespace-nowrap'>
+    // Always stacked, full width, in every theme (user's choice: side by side only fit some fonts)
+    <div className='flex flex-col gap-2'>
+      <Button onClick={onEdit} className='w-full whitespace-nowrap'>
         <PencilSquareIcon className='size-4' aria-hidden='true' />
         Edit
       </Button>
-      <Button variant='secondary' onClick={onDelete} className='flex-[2] basis-56 whitespace-nowrap text-danger burgundy:text-danger'>
+      <Button variant='secondary' onClick={onDelete} className='w-full whitespace-nowrap text-danger burgundy:text-danger'>
         <TrashIcon className='size-4' aria-hidden='true' />
         Remove from wishlist
       </Button>
@@ -218,7 +220,10 @@ function OwnerActions({ item, onEdit, onDelete }: { item: Item, onEdit: () => vo
 }
 
 /** Reserving arrives in step 4; until then the button is shown but disabled */
-function GuestActions({ item }: { item: Item }) {
+function GuestActions({ item, ownList }: { item: Item, ownList: boolean }) {
+  if (ownList) {
+    return <LockedNotice>This is your own wish, you can’t reserve it.</LockedNotice>
+  }
   if (item.isReserved) {
     return <LockedNotice>Someone has already reserved this wish. Pick another one!</LockedNotice>
   }
