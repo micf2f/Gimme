@@ -163,6 +163,22 @@ const emailThemes: Record<ThemeId, EmailTheme> = {
     displayScale: 1.3,
     symbol: '✦',
   },
+  cat: {
+    page: '#f4ebdf',
+    card: '#fffaf2',
+    soft: '#f0e4d3',
+    text: '#3d332c',
+    muted: '#8f7d6c',
+    accent: '#3b3431',
+    onAccent: '#fffaf2',
+    border: '#e6d7c3',
+    radius: 16,
+    buttonRadius: 12,
+    display: `'Comfortaa', 'Trebuchet MS', Verdana, sans-serif`,
+    googleFont: 'Comfortaa:wght@700',
+    displayStyle: 'font-weight:700;',
+    symbol: '🐾',
+  },
 }
 
 /** Display-font size in px for this theme */
