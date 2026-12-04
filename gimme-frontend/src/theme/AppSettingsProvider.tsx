@@ -23,21 +23,37 @@ function store(key: string, value: string) {
 }
 
 export default function AppSettingsProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<ThemeId>(() => readStored(THEME_KEY, themeIds, 'mono'))
+  // 'mono' = Minimalistic, the default (same as the backend's DEFAULT_THEME)
+  const [ownTheme, setTheme] = useState<ThemeId>(() => readStored(THEME_KEY, themeIds, 'mono'))
+  const [themeOverride, setThemeOverride] = useState<ThemeId | null>(null)
   const [view, setView] = useState<ViewId>(() => readStored(VIEW_KEY, viewIds, 'photo'))
+  const theme = themeOverride ?? ownTheme
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    store(THEME_KEY, theme)
   }, [theme])
+
+  // Only the visitor's own choice is remembered, never a shared page's theme
+  useEffect(() => {
+    store(THEME_KEY, ownTheme)
+  }, [ownTheme])
 
   useEffect(() => {
     store(VIEW_KEY, view)
   }, [view])
 
   const value = useMemo(
-    () => ({ theme, view, themeDef: getTheme(theme), setTheme, setView }),
-    [theme, view],
+    () => ({
+      theme,
+      themeDef: getTheme(theme),
+      ownTheme,
+      setTheme,
+      setThemeOverride,
+      themeLocked: themeOverride !== null,
+      view,
+      setView,
+    }),
+    [theme, ownTheme, themeOverride, view],
   )
 
   return <SettingsContext value={value}>{children}</SettingsContext>

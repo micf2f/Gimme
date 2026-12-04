@@ -8,6 +8,7 @@ import Register from './routes/Register.tsx'
 import ForgotPassword from './routes/ForgotPassword.tsx'
 import ResetPassword from './routes/ResetPassword.tsx'
 import ErrorPage from './routes/ErrorPage.tsx'
+import SharedWishList from './routes/SharedWishList.tsx'
 
 function App() {
   return (
@@ -26,6 +27,9 @@ function App() {
           <Route element={<RequireAuth />}>
             <Route path='wishlist' element={<WishList />} />
           </Route>
+
+          {/* Guest view of a wishlist through its share link, works logged in or not */}
+          <Route path='share/:slug' element={<SharedWishList />} />
 
           {/* Opened from the reset email, works logged in or not */}
           <Route path='reset-password' element={<ResetPassword />} />

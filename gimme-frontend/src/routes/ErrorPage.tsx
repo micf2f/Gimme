@@ -31,9 +31,15 @@ const titleClass
  * Error screen in the current theme: 404 for unknown routes, 500 when a page crashed (see ErrorBoundary).
  * "Go back" returns to the previous route; when the page was opened directly (no app history) it goes home.
  */
-export default function ErrorPage({ code = 404 }: { code?: ErrorCode }) {
+export default function ErrorPage({ code = 404, title, description }: {
+  code?: ErrorCode
+  /** Override the default wording (e.g. "This wishlist doesn't exist") */
+  title?: string
+  description?: string
+}) {
   const navigate = useNavigate()
-  const { title, description } = texts[code]
+  title ??= texts[code].title
+  description ??= texts[code].description
 
   // React Router keeps its own history index; 0 means this is the first page of the visit
   const canGoBack = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0

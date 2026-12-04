@@ -7,7 +7,7 @@ import ItemDialog from '../components/items/ItemDialog.tsx'
 import ShareButton from '../components/ShareButton.tsx'
 import Button from '../components/ui/Button.tsx'
 import FormAlert from '../components/ui/FormAlert.tsx'
-import WishItem from '../components/WishItem.tsx'
+import { EmptyState, ListSkeleton, WishGrid, WishlistHeading } from '../components/wishlist/WishlistParts.tsx'
 import { useAppSettings } from '../theme/settingsContext.ts'
 
 type Dialog = { kind: 'add' } | { kind: 'item', id: string } | null
@@ -18,10 +18,9 @@ type ItemsState =
   | { status: 'ready', items: Item[], limit: number }
 
 export default function WishList() {
-  const { view, themeDef } = useAppSettings()
+  const { view } = useAppSettings()
   // This page is only reachable when logged in (RequireAuth), so the user is always set here
   const { user } = useAuth()
-  const ThemeIcon = themeDef.icons.theme
 
   // The wishlist itself is only needed for the share link
   const [wishlist, setWishlist] = useState<Wishlist | null>(null)
@@ -87,34 +86,19 @@ export default function WishList() {
 
   return (
     <section>
-      {/* Phone: heading on one line, count + buttons below. Tablet/desktop: all in one row. */}
-      <div className='mb-4 flex flex-col gap-2 sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:gap-3 lg:mb-8'>
-        <div className='flex min-w-0 items-center gap-3'>
-          <h2 className='flex min-w-0 items-center gap-2 text-2xl leading-tight sm:text-3xl lg:text-4xl mono:font-normal sky:font-bold strict:font-semibold neon:font-bold neon:uppercase neon:tracking-wide funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.16em] forest:text-xl sm:forest:text-2xl lg:forest:text-3xl burgundy:font-normal burgundy:text-3xl sm:burgundy:text-4xl lg:burgundy:text-5xl'>
-            <ThemeIcon className='size-6 text-accent sm:size-7 burgundy:text-gold' aria-hidden='true' />
-            {/* One line on phones (long nicknames end with …), wraps normally on bigger screens.
-                truncate clips overflow, so py/pr give script fonts (e.g. Pacifico's long f) room for
-                their descenders and overhangs; bigger screens don't clip at all */}
-            <span className='min-w-0 truncate py-[0.15em] pr-[0.08em] sm:overflow-visible sm:break-words sm:whitespace-normal'>
-              {user?.nickname}
-              ’s wishlist
-            </span>
-          </h2>
-        </div>
-        <div className='flex shrink-0 items-center gap-2 sm:gap-3'>
-          {state.status === 'ready' && (
-            <p className='text-sm text-muted' title={`Up to ${limit} wishes per list`}>
-              {items.length}
-              {' / '}
-              {limit}
-              {' '}
-              wishes
-            </p>
-          )}
-          {state.status === 'ready' && items.length > 0 && addButton}
-          <ShareButton url={wishlist ? shareUrl(wishlist) : null} />
-        </div>
-      </div>
+      <WishlistHeading nickname={user?.nickname}>
+        {state.status === 'ready' && (
+          <p className='text-sm text-muted' title={`Up to ${limit} wishes per list`}>
+            {items.length}
+            {' / '}
+            {limit}
+            {' '}
+            wishes
+          </p>
+        )}
+        {state.status === 'ready' && items.length > 0 && addButton}
+        <ShareButton url={wishlist ? shareUrl(wishlist) : null} />
+      </WishlistHeading>
 
       {state.status === 'loading' && <ListSkeleton />}
 
@@ -134,35 +118,15 @@ export default function WishList() {
       )}
 
       {state.status === 'ready' && items.length === 0 && (
-        <div className='mx-auto flex max-w-md flex-col items-center gap-4 rounded-card border border-dashed border-border bg-surface/60 px-6 py-12 text-center sm:py-16 funny:border-2'>
-          <ThemeIcon className='size-12 text-accent/60 burgundy:text-gold/70' aria-hidden='true' />
-          <div className='flex flex-col gap-1'>
-            <p className='font-display text-xl text-text sm:text-2xl mono:font-normal forest:uppercase forest:tracking-[0.12em] forest:text-lg burgundy:font-elegant burgundy:italic'>
-              You don’t have any wishes yet
-            </p>
-            <p className='text-sm text-muted'>Add things you’d love to get, then share the list with friends.</p>
-          </div>
+        <EmptyState title='You don’t have any wishes yet' text='Add things you’d love to get, then share the list with friends.'>
           <Button onClick={openAdd}>
             <PlusIcon className='size-5' aria-hidden='true' />
             Add your first wish
           </Button>
-        </div>
+        </EmptyState>
       )}
 
-      {state.status === 'ready' && items.length > 0 && (
-        view === 'list'
-          ? (
-              <div className='mx-auto flex max-w-3xl flex-col gap-3 sm:gap-4'>
-                {items.map(item => <WishItem key={item.id} item={item} view={view} onOpen={openItemDialog} />)}
-              </div>
-            )
-          : (
-              // phone: 1 per row, tablet (640–1023px): 2, desktop: 4–5
-              <div className='columns-1 gap-3 sm:columns-2 sm:gap-4 lg:columns-4 xl:columns-5'>
-                {items.map(item => <WishItem key={item.id} item={item} view={view} onOpen={openItemDialog} />)}
-              </div>
-            )
-      )}
+      {state.status === 'ready' && items.length > 0 && <WishGrid items={items} view={view} onOpen={openItemDialog} />}
 
       {dialog?.kind === 'add' && (
         <ItemDialog
@@ -182,20 +146,5 @@ export default function WishList() {
         />
       )}
     </section>
-  )
-}
-
-/** Grey placeholders while the list loads */
-function ListSkeleton() {
-  return (
-    <div className='columns-1 gap-3 sm:columns-2 sm:gap-4 lg:columns-4 xl:columns-5' aria-busy='true' aria-label='Loading wishes'>
-      {[1.2, 0.8, 1, 1.4, 0.9].map((aspect, i) => (
-        <div
-          key={i}
-          style={{ aspectRatio: `1 / ${aspect}` }}
-          className='mb-3 animate-pulse break-inside-avoid rounded-card bg-surface-2 sm:mb-4'
-        />
-      ))}
-    </div>
   )
 }

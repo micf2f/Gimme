@@ -1,11 +1,13 @@
 import { useCallback, useRef, useState } from 'react'
 import { CheckIcon } from '@heroicons/react/24/solid'
+import { useAuth } from '../auth/authContext.ts'
 import { useAppSettings } from '../theme/settingsContext.ts'
 import { themes } from '../theme/themes.ts'
 import { useDismiss } from '../utils/useDismiss.ts'
 
 export default function ThemeSwitcher() {
   const { theme, setTheme, themeDef } = useAppSettings()
+  const { status, saveTheme } = useAuth()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const ThemeIcon = themeDef.icons.theme
@@ -44,6 +46,8 @@ export default function ThemeSwitcher() {
                   aria-checked={active}
                   onClick={() => {
                     setTheme(t.id)
+                    // Logged in: it's the wishlist's theme, guests will see it too
+                    if (status === 'authenticated') saveTheme(t.id)
                     setOpen(false)
                   }}
                   className={`flex w-full cursor-pointer items-center gap-3 rounded-control px-3 py-2.5 text-left text-sm transition-colors hover:bg-surface-2 ${

@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { useAuth } from '../auth/authContext.ts'
+import { useAppSettings } from '../theme/settingsContext.ts'
 import LoginButton from './LoginButton.tsx'
 import AccountMenu from './account/AccountMenu.tsx'
 import ViewSwitcher from './ViewSwitcher.tsx'
@@ -10,6 +11,8 @@ export default function Header() {
   const loggedIn = status === 'authenticated'
   // Not shown while the session is still being checked, so it doesn't flash for logged-in users
   const guest = status === 'guest'
+  // A shared wishlist shows the owner's theme: visitors may switch the view, but not the theme
+  const { themeLocked } = useAppSettings()
 
   return (
     <header className='sticky top-0 z-20 border-b border-border bg-surface/80 backdrop-blur-md neon:bg-bg/70 forest:border-transparent forest:bg-accent burgundy:border-gold/25 burgundy:bg-bg/80'>
@@ -22,8 +25,8 @@ export default function Header() {
           Gimme!
         </Link>
         <div className='flex items-center gap-1.5 sm:gap-3'>
-          {loggedIn && <ViewSwitcher />}
-          <ThemeSwitcher />
+          {(loggedIn || themeLocked) && <ViewSwitcher />}
+          {!themeLocked && <ThemeSwitcher />}
           {guest && <LoginButton />}
           {loggedIn && <AccountMenu />}
         </div>

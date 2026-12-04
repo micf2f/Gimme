@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { authApi, type LoginInput, type RegisterInput, type User } from '../api/auth.ts'
 import { setSessionExpiredHandler } from '../api/client.ts'
+import { useAppSettings } from '../theme/settingsContext.ts'
+import type { ThemeId } from '../theme/themes.ts'
 import { AuthContext, type AuthStatus } from './authContext.ts'
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
@@ -54,6 +56,48 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     applyUser(await authApi.updateMe({ nickname }))
   }, [applyUser])
 
+  // Theme saves run one at a time and only the newest waiting choice is sent, so quick clicks
+  // through the themes can't land on the server out of order
+  const themeSave = useRef<{ running: boolean, next: ThemeId | null }>({ running: false, next: null })
+  const saveTheme = useCallback((theme: ThemeId) => {
+    const queue = themeSave.current
+    queue.next = theme
+    if (queue.running) return
+    queue.running = true
+    void (async () => {
+      while (queue.next) {
+        const next = queue.next
+        queue.next = null
+        try {
+          const saved = await authApi.updateMe({ theme: next })
+          // Don't bring a user back who logged out meanwhile
+          setUser(current => current?.id === saved.id ? saved : current)
+        } catch {
+          // Offline etc.: the theme still applies on this device and is sent again with the next change
+        }
+      }
+      queue.running = false
+    })()
+  }, [])
+
+  // Right after login (or app start): the account's theme wins over this device's. An account that never
+  // picked one takes the theme this device already shows. Runs once per user, not on every theme change.
+  const { ownTheme, setTheme } = useAppSettings()
+  const syncedUserId = useRef<string | null>(null)
+  useEffect(() => {
+    if (!user) {
+      syncedUserId.current = null
+      return
+    }
+    if (syncedUserId.current === user.id) return
+    syncedUserId.current = user.id
+    if (user.theme) {
+      setTheme(user.theme)
+    } else {
+      saveTheme(ownTheme)
+    }
+  }, [user, ownTheme, setTheme, saveTheme])
+
   const deleteAccount = useCallback(async (password: string) => {
     await authApi.deleteMe(password)
     // The router then sends the (now) guest to the preview page
@@ -63,8 +107,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   const clearSession = useCallback(() => applyUser(null), [applyUser])
 
   const value = useMemo(
-    () => ({ status, user, login, register, logout, updateNickname, deleteAccount, clearSession }),
-    [status, user, login, register, logout, updateNickname, deleteAccount, clearSession],
+    () => ({ status, user, login, register, logout, updateNickname, saveTheme, deleteAccount, clearSession }),
+    [status, user, login, register, logout, updateNickname, saveTheme, deleteAccount, clearSession],
   )
 
   return <AuthContext value={value}>{children}</AuthContext>
