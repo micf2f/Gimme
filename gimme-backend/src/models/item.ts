@@ -16,8 +16,9 @@ const priceSchema = new mongoose.Schema({
   },
 }, { _id: false })
 
-// Filled in step 4 (guest reservations). Never sent to the owner: they only get `isReserved`.
+// A confirmed guest reservation (see reservationService). Never sent to anyone: the DTO only has `isReserved`.
 const reservationSchema = new mongoose.Schema({
+  // Normalized: trimmed, lowercase
   email: {
     type: String,
     required: true,
@@ -84,6 +85,8 @@ const itemSchema = new mongoose.Schema({
 
 // The list is shown newest first
 itemSchema.index({ wishlistId: 1, createdAt: -1 })
+// Cancel links find the reservation by this hash; items without a reservation are left out of the index
+itemSchema.index({ 'reservation.cancelTokenHash': 1 }, { unique: true, sparse: true })
 
 export type ItemDoc = InferSchemaType<typeof itemSchema> & { _id: mongoose.Types.ObjectId }
 

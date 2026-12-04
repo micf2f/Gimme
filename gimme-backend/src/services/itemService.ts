@@ -5,6 +5,7 @@ import { Item, type ItemDoc } from '../models/item.js'
 import { Wishlist } from '../models/wishlist.js'
 import type { CreateItemInput, UpdateItemInput } from '../validation/itemSchemas.js'
 import { deleteImage, type ImageSource, saveImage, type SavedImage } from './imageService.js'
+import { deleteRequestsForItem } from './reservationService.js'
 import { getMyWishlistDoc } from './wishlistService.js'
 
 export type ItemDto = {
@@ -170,6 +171,7 @@ export const deleteItem = async (ownerId: string, itemId: string) => {
   }
 
   await Wishlist.updateOne({ _id: deleted.wishlistId, itemCount: { $gt: 0 } }, { $inc: { itemCount: -1 } })
+  await deleteRequestsForItem(deleted._id)
   await deleteImage(deleted.imageId)
 }
 

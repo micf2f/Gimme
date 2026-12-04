@@ -161,6 +161,9 @@ The password (or its hash) is never returned.
 | PATCH | `/wishlist/me/items/:itemId` | ✅ | Edit item / change or remove photo |
 | DELETE | `/wishlist/me/items/:itemId` | ✅ | Delete item (not if reserved) |
 | GET | `/share/:slug` | — | Guest view of a wishlist (by share link) |
+| POST | `/share/:slug/items/:itemId/reservation` | — | Guest asks to reserve a wish → "confirm" email |
+| POST | `/reservations/confirm` | — | Confirm a reservation (token from the email) |
+| POST | `/reservations/cancel` | — | Cancel a reservation (token from the email) |
 | GET | `/images/:id` | — | Item photo (WebP) |
 | GET | `/health` | — | Liveness check |
 
@@ -434,6 +437,62 @@ The response has `Cache-Control: no-store` (reservations change). Rate-limited: 
 | 404 | `"Wishlist not found"`: unknown link, or the account was deleted |
 | 429 | `"Too many requests, try again later"` |
 
+## Reservations (guests, no accounts)
+
+1. The guest clicks Reserve and enters their email → `POST /share/:slug/items/:itemId/reservation`.
+2. They get a **"Confirm your reservation"** email. The wish is **not** held yet: several guests can ask, the first one to confirm gets it. The link works once, for **24 hours**. Asking again (same wish, same email) replaces the old link.
+3. The link opens the frontend page `/reservations/confirm?token=…`, which sends `POST /reservations/confirm`. (POST, not a GET link: mail scanners open links in emails.)
+4. On success the guest gets a **"Reserved for you"** email with a **Cancel reservation** button → `/reservations/cancel?token=…` page → `POST /reservations/cancel`. The cancel link never expires and works once.
+
+Rules: max **3** reservations per email per wishlist (emails are compared trimmed + lowercase). Nobody ever sees who reserved (`isReserved` only). The owner can't reserve their own wishes: refused when logged in (403 at request) and when the email is the owner's (403 at confirm, so the request never reveals whose email it is). If the owner deletes their account, every guest with a reservation gets one **"This wishlist was deleted"** email listing their wishes. A wish with pending requests that the owner removes can't be confirmed any more.
+
+### `POST /share/:slug/items/:itemId/reservation`
+
+Public. If the guest is logged in as the list's owner, it's refused.
+
+```json
+{ "email": "friend@mail.com" }
+```
+
+| Status | Body |
+|---|---|
+| **202** | `{ "message": "Check your email to confirm the reservation" }` |
+| 400 | Validation failed (`email`) |
+| 403 | `"You can’t reserve wishes from your own list"` (logged-in owner) |
+| 404 | `"Wishlist not found"` / `"This wish is no longer on the list"` |
+| 409 | `"Someone has already reserved this wish"` |
+| 429 | `"Too many reservation requests, try again later"` (10 / hour / IP, each request sends an email) |
+
+### `POST /reservations/confirm`
+
+```json
+{ "token": "from the email link" }
+```
+
+```ts
+type ReservationResult = { itemTitle: string, ownerNickname: string, shareSlug: string }
+```
+
+| Status | Body |
+|---|---|
+| **200** | `{ "data": ReservationResult }`, the "Reserved for you" email is sent |
+| 400 | `"This link has expired or was already used"` |
+| 403 | `"You can’t reserve wishes from your own list"` (the owner's email) |
+| 404 | `"This wish is no longer on the list"` |
+| 409 | `"Someone has already reserved this wish"` / `"You’ve already reserved this wish"` / `"You can reserve up to 3 wishes from one list"` |
+| 429 | Too many requests (30 / 15 min / IP, for both confirm and cancel) |
+
+### `POST /reservations/cancel`
+
+```json
+{ "token": "from the email link" }
+```
+
+| Status | Body |
+|---|---|
+| **200** | `{ "data": ReservationResult }`, the wish is free again |
+| 400 | `"This reservation was already cancelled"` (or a wrong link) |
+
 ### `GET /images/:id`
 
 Public (guests will see photos too). Returns `image/webp` with `Cache-Control: immutable`, because a changed photo always gets a **new** id/path. `404` if it was deleted.
@@ -460,6 +519,8 @@ Public (guests will see photos too). Returns `image/webp` with `Cache-Control: i
 | `wishlists` | `ownerId` → user, `title` ("My wishlist"), `shareSlug` (random 12-char id for the share link), `itemCount` (for the 25-item limit), timestamps. One is created on sign-up. |
 | `items` | `wishlistId`, `ownerId`, `title`, `url`, `imageId` → images, `imageAspect`, `price` `{ amount, currency }`, `note`, `reservation` `{ email, reservedAt, cancelTokenHash }` or null (step 4), timestamps |
 | `images` | `ownerId`, `contentType` (`image/webp`), `data` (bytes), `size`, `width`, `height`, timestamps. Never modified: a new photo is a new document. |
+| `reservationrequests` | Pending (unconfirmed) reservations: `tokenHash`, `itemId`, `wishlistId`, `email`, `expiresAt` (24 h, removed automatically) |
+| `reservationquotas` | `wishlistId` + `email` (unique) → `count` of confirmed reservations (max 3), taken atomically |
 | `authtokens` | `type` (`refresh` / `password_reset`), `userId`, `tokenHash` (sha256, the token itself is never stored), `expiresAt` (MongoDB deletes expired rows automatically) |
 
 ## Roadmap
@@ -467,10 +528,12 @@ Public (guests will see photos too). Returns `image/webp` with `Cache-Control: i
 1. ✅ **Accounts:** register, login, sessions, password reset, nickname, delete account, auto-created wishlist
 2. ✅ **Items:** owner adds, edits and deletes items, with an optional photo (file, pasted screenshot or link). **Limit: 25 items per wishlist.**
 3. ✅ **Sharing:** public read-only `GET /share/:slug` (guests access a wishlist **only** by link), in the owner's theme (saved on the account).
-4. **Reservations (no guest accounts):** guest enters their email → gets a "confirm reservation" email (the item stays free until then; first confirm wins) → after confirming, a second email with a cancel link. **Limit: 3 reservations per email per wishlist.** Owner sees "reserved" but not by whom, and can't edit or delete a reserved item.
-5. **Tests:** automated API tests
+4. ✅ **Reservations (no guest accounts):** guest enters their email → gets a "confirm reservation" email (the item stays free until then; first confirm wins) → after confirming, a second email with a cancel link. **Limit: 3 reservations per email per wishlist.** Owner sees "reserved" but not by whom, and can't edit or delete a reserved item.
+5. **Drag and drop:** the owner orders wishes by hand
+6. **Translations:** English, Russian, Ukrainian, Spanish
+7. **Tests:** automated API tests
 
-Ideas for later: email verification on sign-up, changing email, several wishlists per user, item priority / quantity / categories, manual drag-and-drop order, reading the photo from a product page link (og:image).
+Ideas for later: email verification on sign-up, changing email, several wishlists per user, item priority / quantity / categories, reading the photo from a product page link (og:image).
 
 ## Deployment notes
 

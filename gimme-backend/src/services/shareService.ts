@@ -19,16 +19,21 @@ const SLUG_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
 
 const notFound = () => new AppError(404, 'Wishlist not found')
 
-/** Public, read-only view of a wishlist by its share link */
-export const getSharedWishlist = async (slug: string): Promise<SharedWishlistDto> => {
+/** The wishlist behind a share link, or 404 */
+export const findWishlistBySlug = async (slug: string) => {
   if (!SLUG_PATTERN.test(slug)) {
     throw notFound()
   }
-
   const wishlist = await Wishlist.findOne({ shareSlug: slug }).lean()
   if (!wishlist) {
     throw notFound()
   }
+  return wishlist
+}
+
+/** Public, read-only view of a wishlist by its share link */
+export const getSharedWishlist = async (slug: string): Promise<SharedWishlistDto> => {
+  const wishlist = await findWishlistBySlug(slug)
 
   const [owner, items] = await Promise.all([
     User.findById(wishlist.ownerId).select('nickname theme').lean(),

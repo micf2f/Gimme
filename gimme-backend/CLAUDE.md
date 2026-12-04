@@ -26,7 +26,7 @@ Validated with zod in `src/config/env.ts` (server exits on missing/invalid value
 - `NODE_ENV` — `production` makes cookies `secure`
 - `TRUST_PROXY` — number of reverse proxies (default 0); passed to `app.set('trust proxy')` so rate limiting sees real IPs
 - Mail (optional): `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT` (default 587; 465 = TLS), `SMTP_USER`, `SMTP_PASS`. Without `SMTP_HOST`, `src/mail/mailer.ts` prints emails (including reset links) to the server console.
-  Email HTML lives in `src/mail/templates/` (password reset = the style reference for future emails: dark, button only). Its fonts are Onest + Yeseva One, same as the app; every font must support Cyrillic (Ukrainian/Russian nicknames and wish names).
+  Email HTML lives in `src/mail/templates/`: `layout.ts` = the shared look (dark card, gift icon, one gold button, `renderEmail` + `wishCard` + `plainText`), every email uses it (`passwordReset.ts`, `reservation.ts`). New emails: build them with `renderEmail`, always with a plain-text version. Its fonts are Onest + Yeseva One, same as the app; every font must support Cyrillic (Ukrainian/Russian nicknames and wish names).
 
 ## Architecture
 
@@ -65,6 +65,14 @@ Requests go `routes/` → `controllers/` → `services/` → `models/`. Request 
 
 ### Routes (`/share`)
 - `GET /share/:slug` (public, 60/min/IP, `Cache-Control: no-store`) → `{ title, ownerNickname, theme, items }` (`shareService`). Items use the same `toItemDto` as the owner's list, so guests also get `isReserved` only. Never add the owner's email or id here. Unknown slug or deleted owner → 404.
+- `POST /share/:slug/items/:itemId/reservation` `{ email }` (public, 10/hour/IP, `optionalUser`) → 202 + "confirm" email.
+
+### Reservations (`reservationService`, routes `/reservations`)
+- Flow: request → "confirm" email (24 h link, `reservationrequests`, newest per item+email only) → `POST /reservations/confirm { token }` → item.reservation set atomically (`reservation: null` filter: first confirm wins) → "reserved for you" email with a never-expiring cancel link → `POST /reservations/cancel { token }` (finds the item by `reservation.cancelTokenHash`, sparse unique index). Confirm/cancel are POSTs from frontend pages because mail scanners open GET links. Both 30/15 min/IP.
+- 3 per email per wishlist: `reservationquotas` counter taken by a conditional upsert (`count < 3`; at the limit the upsert hits the unique index → E11000 = limit). Released on cancel and when the item update loses a race. Emails are normalized (trim + lowercase) in the zod schema.
+- Owner can't reserve: logged-in owner → 403 at request; owner's email → 403 only at confirm (so the public request never reveals whose email it is).
+- Item delete drops its pending requests. Account deletion: `clearReservationsForOwner` (before items are deleted) collects reserved items per guest email, deletes requests + quotas, and returns a sender that emails each guest once ("this wishlist was deleted") after the user is gone.
+- Testing tip: run a second server with `SMTP_HOST= PORT=3100 TRUST_PROXY=1` so emails (with tokens) print to its console instead of going out, and send a different `X-Forwarded-For` per request to stay under the rate limits. On Windows stop it by PID: stopping the shell leaves the node child running.
 
 ### Items & images
 - Limits live in `src/config/limits.ts` (25 items per wishlist, lengths, image sizes). Item DTO never exposes `reservation`, only `isReserved`.
@@ -78,6 +86,7 @@ Requests go `routes/` → `controllers/` → `services/` → `models/`. Request 
   - `theme` — one of `THEMES` (`src/config/themes.ts`, keep in sync with the frontend's `src/theme/themes.ts`) or null = never picked. Guests see `theme ?? DEFAULT_THEME`. The view (photo/card/list) is deliberately not stored: it's per device.
   - `nickname` is a display name only ("Anna Meow's wishlist"): free format (spaces, any case, emoji), **not unique**, 2–30 chars after trimming and collapsing whitespace. Never look users up by nickname — guests reach a wishlist only through its share link.
 - `wishlists` — ownerId (indexed, not unique: multiple lists planned), title, shareSlug (unique nanoid), itemCount. One is created on register via `wishlistService.createDefaultWishlist`.
-- `items` — wishlistId, ownerId, title, url, imageId, imageAspect, price, note, reservation (`{ email, reservedAt, cancelTokenHash }` or null; filled in step 4). Index `{ wishlistId, createdAt: -1 }`.
+- `items` — wishlistId, ownerId, title, url, imageId, imageAspect, price, note, reservation (`{ email, reservedAt, cancelTokenHash }` or null). Indexes `{ wishlistId, createdAt: -1 }`, `reservation.cancelTokenHash` (unique, sparse).
+- `reservationrequests` — tokenHash, itemId, wishlistId, email, expiresAt (TTL). `reservationquotas` — wishlistId + email (unique), count.
 - `images` — ownerId, contentType, data (Buffer), size, width, height.
 - Account deletion is a hard delete (`userService.deleteAccount`): items → images → wishlists → tokens → user (user last so a retry can finish).

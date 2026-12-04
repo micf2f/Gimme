@@ -17,3 +17,8 @@ export const IMAGE_MAX_BYTES = 5 * 1024 * 1024
 export const IMAGE_MAX_SIDE = 1200
 export const IMAGE_FETCH_TIMEOUT_MS = 10_000
 export const IMAGE_FETCH_MAX_REDIRECTS = 3
+
+/** A guest (by email) can hold at most this many reservations in one wishlist */
+export const RESERVATIONS_PER_EMAIL = 3
+/** How long the "confirm your reservation" link works */
+export const RESERVATION_CONFIRM_TTL_MS = 24 * 60 * 60 * 1000

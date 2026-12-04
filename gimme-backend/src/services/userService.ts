@@ -17,6 +17,7 @@ import {
 } from '../utils/tokens.js'
 import { deleteImagesByOwner } from './imageService.js'
 import { deleteItemsByOwner } from './itemService.js'
+import { clearReservationsForOwner } from './reservationService.js'
 import { createDefaultWishlist, deleteWishlistsByOwner } from './wishlistService.js'
 
 const BCRYPT_ROUNDS = 12
@@ -164,7 +165,10 @@ export const updateUser = async (id: string, { nickname, theme }: UpdateUserInpu
   return toPublicUser(user)
 }
 
-/** Hard delete: items, images, wishlists, sessions, then the user, so email and nickname can be registered again. */
+/**
+ * Hard delete: reservation data, items, images, wishlists, sessions, then the user, so the email can be
+ * registered again. Guests who had reserved something get a "this wishlist was deleted" email afterwards.
+ */
 export const deleteAccount = async (id: string, password: string) => {
   const user = await User.findById(id).select('+passwordHash')
   if (!user) {
@@ -176,9 +180,11 @@ export const deleteAccount = async (id: string, password: string) => {
   }
 
   // User goes last: if something fails midway, retrying finishes the cleanup
+  const notifyGuests = await clearReservationsForOwner(user._id, user.nickname)
   await deleteItemsByOwner(user._id)
   await deleteImagesByOwner(user._id)
   await deleteWishlistsByOwner(user._id)
   await AuthToken.deleteMany({ userId: user._id })
   await User.deleteOne({ _id: user._id })
+  notifyGuests()
 }
