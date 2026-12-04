@@ -20,7 +20,7 @@ export default function Header() {
         {/* "/" shows the preview to guests and redirects logged-in users to their wishlist */}
         <Link
           to='/'
-          className='font-display text-2xl leading-none text-accent sm:text-3xl mono:font-normal mono:text-text strict:font-semibold strict:tracking-tight strict:text-text neon:font-black neon:tracking-wider neon:uppercase neon:bg-linear-to-r neon:from-cyan-400 neon:to-fuchsia-500 neon:bg-clip-text neon:text-transparent funny:font-bold funny:-rotate-2 forest:font-normal forest:uppercase forest:tracking-[0.16em] sm:forest:tracking-[0.28em] forest:text-accent-contrast sky:font-bold burgundy:font-normal burgundy:text-gold burgundy:text-[1.7rem] sm:burgundy:text-4xl burgundy:leading-normal burgundy:pt-1'
+          className='font-display text-2xl leading-none text-accent sm:text-3xl mono:font-normal mono:text-text strict:font-semibold strict:tracking-tight strict:text-text neon:font-black neon:tracking-wider neon:uppercase neon:bg-linear-to-r neon:from-cyan-400 neon:to-fuchsia-500 neon:bg-clip-text neon:text-transparent funny:font-bold funny:-rotate-2 forest:font-normal forest:uppercase forest:tracking-[0.16em] sm:forest:tracking-[0.28em] forest:text-accent-contrast sky:font-bold cat:font-bold burgundy:font-normal burgundy:text-gold burgundy:text-[1.7rem] sm:burgundy:text-4xl burgundy:leading-normal burgundy:pt-1'
         >
           Gimme!
         </Link>

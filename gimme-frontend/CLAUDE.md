@@ -37,9 +37,9 @@ React 19 + TypeScript + Vite + Tailwind CSS 4 + React Router 8.
 
 ## Themes (`src/theme/themes.ts`, `src/index.css`)
 
-All fonts must support Cyrillic (Ukrainian/Russian) as well as Latin: check a new font's subsets on Google Fonts before using it (basic `cyrillic`, not just `cyrillic-ext`). Body: Onest. Titles: Pacifico (Rose), Yeseva One (Minimalistic), IBM Plex Sans (Midnight), Tektur (Neon), Nunito (Confetti), Forum (Matcha), Shantell Sans (Cloudy), Great Vibes + Cormorant Garamond (Burgundy).
+All fonts must support Cyrillic (Ukrainian/Russian) as well as Latin: check a new font's subsets on Google Fonts before using it (basic `cyrillic`, not just `cyrillic-ext`). Body: Onest. Titles: Pacifico (Rose), Yeseva One (Minimalistic), IBM Plex Sans (Midnight), Tektur (Neon), Nunito (Confetti), Forum (Matcha), Shantell Sans (Cloudy), Great Vibes + Cormorant Garamond (Burgundy), Comfortaa (Kitty).
 
-8 themes: mono (Minimalistic), pink (Rose), funny (Confetti), strict (Midnight), neon, forest (Matcha), sky (Cloudy), burgundy. `data-theme` on `<html>`; tokens (`--color-*`, `--radius-card`, `--radius-control`, fonts) per theme; Tailwind variants `pink:`, `neon:` etc. Components never hardcode colors (one deliberate exception, the user's choice: the "free" status label in the details is neutral grey in every theme).
+9 themes: mono (Minimalistic), pink (Rose), funny (Confetti), strict (Midnight), neon, forest (Matcha), sky (Cloudy), burgundy, cat (Kitty: pastel beige, the user's black-and-white cat: small heads of her (drawn from a photo) with paw-print trails as the page pattern, ears + hind paws on wish cards, her head (`.kitty-head`) replaces the theme icon on photo-less wishes; theme icons are Heroicons only, so Midnight uses the Moon and Kitty the Bookmark). `data-theme` on `<html>`; tokens (`--color-*`, `--radius-card`, `--radius-control`, fonts) per theme; Tailwind variants `pink:`, `neon:` etc. Components never hardcode colors (one deliberate exception, the user's choice: the "free" status label in the details is neutral grey in every theme).
 
 Rules:
 - Each theme uses ONE corner style everywhere (square / slightly rounded / rounded / very rounded): use `rounded-card` / `rounded-control`, not `rounded-full` on UI shapes (spinners and color dots excepted).

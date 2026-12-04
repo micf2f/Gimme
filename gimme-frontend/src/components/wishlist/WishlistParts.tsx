@@ -18,7 +18,7 @@ export function WishlistHeading({ nickname, children }: { nickname: string | und
   return (
     <div className='mb-4 flex flex-col gap-2 sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:gap-3 lg:mb-8'>
       <div className='flex min-w-0 items-center gap-3'>
-        <h2 className='flex min-w-0 items-center gap-2 text-2xl leading-tight sm:text-3xl lg:text-4xl mono:font-normal sky:font-bold strict:font-semibold neon:font-bold neon:uppercase neon:tracking-wide funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.16em] forest:text-xl sm:forest:text-2xl lg:forest:text-3xl burgundy:font-normal burgundy:text-3xl sm:burgundy:text-4xl lg:burgundy:text-5xl'>
+        <h2 className='flex min-w-0 items-center gap-2 text-2xl leading-tight sm:text-3xl lg:text-4xl mono:font-normal sky:font-bold cat:font-bold strict:font-semibold neon:font-bold neon:uppercase neon:tracking-wide funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.16em] forest:text-xl sm:forest:text-2xl lg:forest:text-3xl burgundy:font-normal burgundy:text-3xl sm:burgundy:text-4xl lg:burgundy:text-5xl'>
           <ThemeIcon className='size-6 text-accent sm:size-7 burgundy:text-gold' aria-hidden='true' />
           {/* One line on phones (long nicknames end with …), wraps normally on bigger screens.
               truncate clips overflow, so py/pr give script fonts (e.g. Pacifico's long f) room for

@@ -21,10 +21,10 @@ const codeClass
     + 'mono:font-normal mono:text-text strict:font-semibold strict:tracking-tight strict:text-text '
     + 'neon:font-black neon:bg-linear-to-r neon:from-cyan-400 neon:to-fuchsia-500 neon:bg-clip-text neon:text-transparent '
     + 'funny:font-bold funny:-rotate-3 funny:[text-shadow:4px_4px_0_#2b2350] '
-    + 'forest:font-normal forest:tracking-[0.12em] sky:font-bold burgundy:font-normal burgundy:text-gold burgundy:text-[92px] sm:burgundy:text-[130px] lg:burgundy:text-[168px]'
+    + 'forest:font-normal forest:tracking-[0.12em] sky:font-bold cat:font-bold burgundy:font-normal burgundy:text-gold burgundy:text-[92px] sm:burgundy:text-[130px] lg:burgundy:text-[168px]'
 
 const titleClass
-  = 'text-2xl leading-tight sm:text-3xl lg:text-4xl mono:font-normal sky:font-bold strict:font-semibold neon:font-bold neon:uppercase neon:tracking-wide '
+  = 'text-2xl leading-tight sm:text-3xl lg:text-4xl mono:font-normal sky:font-bold cat:font-bold strict:font-semibold neon:font-bold neon:uppercase neon:tracking-wide '
     + 'funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.16em] forest:text-xl lg:forest:text-2xl burgundy:font-normal burgundy:text-4xl lg:burgundy:text-5xl'
 
 /**

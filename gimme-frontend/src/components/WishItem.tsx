@@ -23,18 +23,21 @@ export const cardBase
     + 'forest:border-transparent burgundy:hover:border-gold/60'
 
 /**
- * The item's photo, or the theme icon on a soft background when there is none (per-theme placeholders come later).
+ * The item's photo, or the theme icon (Kitty: the cat's head) on a soft background when there is none (per-theme placeholders come later).
  * `showTitle`: the photo-only view has no caption, so a photo-less wish writes its name under the icon, both centred.
  */
 export function WishPhoto({ item, className = '', showTitle = false }: { item: Item, className?: string, showTitle?: boolean }) {
-  const { themeDef } = useAppSettings()
+  const { theme, themeDef } = useAppSettings()
   const src = itemImageSrc(item)
   const PlaceholderIcon = themeDef.icons.theme
 
   if (!src) {
     return (
       <div className={`flex flex-col items-center justify-center bg-surface-2 px-3 sm:px-4 ${className}`} aria-hidden='true'>
-        <PlaceholderIcon className='size-1/4 max-h-16 max-w-16 text-accent/40 burgundy:text-gold/40' />
+        {theme === 'cat'
+          // Kitty: the cat's head instead of the theme icon
+          ? <span className='kitty-head block aspect-[112/98] w-2/5 max-w-28' />
+          : <PlaceholderIcon className='size-1/4 max-h-16 max-w-16 text-accent/40 burgundy:text-gold/40' />}
         {showTitle && (
           <p className={`wish-placeholder-title title-fit line-clamp-3 w-full text-center text-text ${wishTitleClass}`}>
             {item.title}

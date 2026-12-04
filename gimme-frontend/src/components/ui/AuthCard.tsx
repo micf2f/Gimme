@@ -24,7 +24,7 @@ export default function AuthCard({ title, icon, subtitle, children, footer }: Pr
           <span className='flex size-12 items-center justify-center rounded-control bg-surface-2 text-accent burgundy:text-gold burgundy:ring-1 burgundy:ring-gold/40'>
             <ThemeIcon className='size-6' aria-hidden='true' />
           </span>
-          <h1 className='text-2xl leading-tight sm:text-3xl mono:font-normal sky:font-bold strict:font-semibold neon:font-bold neon:uppercase neon:tracking-wide funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.16em] forest:text-xl burgundy:font-normal burgundy:text-4xl'>
+          <h1 className='text-2xl leading-tight sm:text-3xl mono:font-normal sky:font-bold cat:font-bold strict:font-semibold neon:font-bold neon:uppercase neon:tracking-wide funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.16em] forest:text-xl burgundy:font-normal burgundy:text-4xl'>
             {title}
           </h1>
           <span className='hidden items-center gap-2 text-gold burgundy:flex' aria-hidden='true'>

@@ -1,6 +1,6 @@
 import * as Solid from '@heroicons/react/24/solid'
 
-export type ThemeId = 'pink' | 'mono' | 'strict' | 'neon' | 'funny' | 'forest' | 'sky' | 'burgundy'
+export type ThemeId = 'pink' | 'mono' | 'strict' | 'neon' | 'funny' | 'forest' | 'sky' | 'burgundy' | 'cat'
 export type ViewId = 'photo' | 'card' | 'list'
 
 export type Icon = typeof Solid.HeartIcon
@@ -27,6 +27,16 @@ export const themes: ThemeDef[] = [
     swatch: ['#ffffff', '#111111', '#a8844a'],
     icons: {
       theme: Solid.StarIcon,
+      link: Solid.ArrowUpRightIcon,
+      price: Solid.TagIcon,
+    },
+  },
+  {
+    id: 'cat',
+    label: 'Kitty',
+    swatch: ['#f4ebdf', '#fffaf2', '#3b3431'],
+    icons: {
+      theme: Solid.BookmarkIcon,
       link: Solid.ArrowUpRightIcon,
       price: Solid.TagIcon,
     },
@@ -96,7 +106,7 @@ export const themes: ThemeDef[] = [
     label: 'Midnight',
     swatch: ['#0f1115', '#2a2f3a', '#7aa2d6'],
     icons: {
-      theme: Solid.BookmarkIcon,
+      theme: Solid.MoonIcon,
       link: Solid.LinkIcon,
       price: Solid.TagIcon,
     },

@@ -7,13 +7,13 @@
  */
 export const wishTitleClass
   = 'font-display text-lg leading-snug font-semibold break-words sm:text-xl '
-    + 'mono:font-normal sky:font-bold pink:font-normal '
+    + 'mono:font-normal sky:font-bold cat:font-bold pink:font-normal '
     + 'forest:font-normal forest:text-base forest:uppercase forest:tracking-[0.12em] sm:forest:text-lg '
     + 'burgundy:font-elegant burgundy:text-xl burgundy:italic burgundy:font-semibold burgundy:tracking-wide sm:burgundy:text-2xl'
 
 /** The same look, much bigger: the name at the top of the details dialog (30px phones, 36px from tablets up) */
 export const wishTitleLargeClass
   = 'font-display text-3xl leading-tight font-semibold break-words sm:text-4xl '
-    + 'mono:font-normal sky:font-bold pink:font-normal pink:leading-[1.5] '
+    + 'mono:font-normal sky:font-bold cat:font-bold pink:font-normal pink:leading-[1.5] '
     + 'forest:font-normal forest:text-2xl forest:uppercase forest:tracking-[0.12em] sm:forest:text-3xl '
     + 'burgundy:font-elegant burgundy:text-4xl burgundy:italic burgundy:font-semibold burgundy:tracking-wide sm:burgundy:text-5xl'

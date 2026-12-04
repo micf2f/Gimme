@@ -27,7 +27,7 @@ const showcase = mockWishes.slice(0, 6)
 
 const headingClass
   = 'text-4xl leading-[1.1] sm:text-5xl lg:text-6xl '
-    + 'mono:font-normal sky:font-bold strict:font-semibold strict:tracking-tight neon:font-black neon:uppercase neon:tracking-wide '
+    + 'mono:font-normal sky:font-bold cat:font-bold strict:font-semibold strict:tracking-tight neon:font-black neon:uppercase neon:tracking-wide '
     + 'funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.12em] forest:text-3xl sm:forest:text-4xl lg:forest:text-5xl '
     + 'burgundy:font-normal burgundy:text-5xl sm:burgundy:text-6xl lg:burgundy:text-7xl'
 
@@ -103,7 +103,7 @@ export default function Preview() {
       <section aria-labelledby='how-it-works'>
         <h2
           id='how-it-works'
-          className='mb-6 text-center text-2xl sm:mb-8 sm:text-3xl mono:font-normal sky:font-bold strict:font-semibold neon:font-bold neon:uppercase funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.16em] forest:text-xl burgundy:font-normal burgundy:text-4xl'
+          className='mb-6 text-center text-2xl sm:mb-8 sm:text-3xl mono:font-normal sky:font-bold cat:font-bold strict:font-semibold neon:font-bold neon:uppercase funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.16em] forest:text-xl burgundy:font-normal burgundy:text-4xl'
         >
           How it works
         </h2>
@@ -132,7 +132,7 @@ export default function Preview() {
 
       {/* Final call to action */}
       <section className='flex flex-col items-center gap-4 rounded-card border border-border bg-surface-2 px-5 py-10 text-center shadow-card sm:py-12 funny:border-2'>
-        <h2 className='text-2xl sm:text-3xl mono:font-normal sky:font-bold strict:font-semibold neon:font-bold neon:uppercase funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.16em] forest:text-xl burgundy:font-normal burgundy:text-4xl'>
+        <h2 className='text-2xl sm:text-3xl mono:font-normal sky:font-bold cat:font-bold strict:font-semibold neon:font-bold neon:uppercase funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.16em] forest:text-xl burgundy:font-normal burgundy:text-4xl'>
           Ready to make your list?
         </h2>
         <p className='max-w-md text-muted'>It takes less than a minute. Your empty wishlist is waiting for you.</p>

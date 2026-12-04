@@ -13,4 +13,5 @@ export const statusLabels: Record<ThemeId, { reserved: string, free: string }> =
   forest: { reserved: 'Reserved', free: 'Available' },
   sky: { reserved: 'On its way', free: 'Still free' },
   burgundy: { reserved: 'Reserved', free: 'Available' },
+  cat: { reserved: 'Claimed', free: 'Still free' },
 }
