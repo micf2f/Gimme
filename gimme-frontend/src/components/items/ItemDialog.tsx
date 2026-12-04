@@ -20,13 +20,15 @@ import Button from '../ui/Button.tsx'
 import FormAlert from '../ui/FormAlert.tsx'
 import Modal from '../ui/Modal.tsx'
 import ItemForm from './ItemForm.tsx'
+import ReserveForm from './ReserveForm.tsx'
 import { wishTitleLargeClass } from './titleStyles.ts'
 
 type Props = {
   /** Item to show; omitted = "add a wish" form */
   item?: Item
-  /** Guest on a shared wishlist: details only, Reserve instead of Edit / Remove */
+  /** Guest on a shared wishlist: details + Reserve (needs `shareSlug`) instead of Edit / Remove */
   guest?: boolean
+  shareSlug?: string
   /** Guest view of the visitor's OWN wishlist: no Reserve button */
   ownList?: boolean
   onClose: () => void
@@ -37,19 +39,30 @@ type Props = {
   onStale?: () => void
 }
 
-type Step = 'details' | 'edit' | 'confirm-delete'
+type Step = 'details' | 'edit' | 'confirm-delete' | 'reserve'
 
 /**
  * One dialog for everything about a wish: details (photo + info), edit form, remove confirmation.
  * Without `item` it's the "add a wish" form. With `guest` it only shows the details, with a Reserve button.
  */
-export default function ItemDialog({ item, guest = false, ownList = false, onClose, onCreated, onUpdated, onDeleted, onStale }: Props) {
+export default function ItemDialog({ item, guest = false, shareSlug = '', ownList = false, onClose, onCreated, onUpdated, onDeleted, onStale }: Props) {
   const [step, setStep] = useState<Step>('details')
 
   if (guest && item) {
+    if (step === 'reserve') {
+      return (
+        <Modal title='Reserve this gift' onClose={onClose}>
+          <ReserveForm slug={shareSlug} item={item} onBack={() => setStep('details')} onClose={onClose} onStale={onStale} />
+        </Modal>
+      )
+    }
     return (
       <Modal size='xl' title={item.title} hideTitle onClose={onClose}>
-        <ItemDetails item={item} actions={<GuestActions item={item} ownList={ownList} />} />
+        <ItemDetails
+          item={item}
+          // The owner previewing their own list: taken wishes show nothing at the bottom
+          actions={ownList && item.isReserved ? null : <GuestActions item={item} ownList={ownList} onReserve={() => setStep('reserve')} />}
+        />
       </Modal>
     )
   }
@@ -184,7 +197,7 @@ function ItemDetails({ item, actions }: { item: Item, actions: ReactNode }) {
         </div>
 
         {/* Only the actions sit at the bottom of the column */}
-        <div className='mt-auto pt-2'>{actions}</div>
+        {actions && <div className='mt-auto pt-2'>{actions}</div>}
       </div>
     </div>
   )
@@ -219,22 +232,18 @@ function OwnerActions({ item, onEdit, onDelete }: { item: Item, onEdit: () => vo
   )
 }
 
-/** Reserving arrives in step 4; until then the button is shown but disabled */
-function GuestActions({ item, ownList }: { item: Item, ownList: boolean }) {
+function GuestActions({ item, ownList, onReserve }: { item: Item, ownList: boolean, onReserve: () => void }) {
   if (ownList) {
     return <LockedNotice>This is your own wish, you can’t reserve it.</LockedNotice>
   }
   if (item.isReserved) {
-    return <LockedNotice>Someone has already reserved this wish. Pick another one!</LockedNotice>
+    return <LockedNotice>Someone has already reserved this wish. Maybe another one from the list would make a lovely gift?</LockedNotice>
   }
   return (
-    <div className='flex flex-col gap-2'>
-      <Button disabled className='w-full whitespace-nowrap'>
-        <GiftIcon className='size-4' aria-hidden='true' />
-        Reserve this gift
-      </Button>
-      <p className='text-center text-xs text-muted'>Reserving is coming soon</p>
-    </div>
+    <Button onClick={onReserve} className='w-full whitespace-nowrap'>
+      <GiftIcon className='size-4' aria-hidden='true' />
+      Reserve this gift
+    </Button>
   )
 }
 

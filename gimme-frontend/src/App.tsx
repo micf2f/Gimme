@@ -9,6 +9,7 @@ import ForgotPassword from './routes/ForgotPassword.tsx'
 import ResetPassword from './routes/ResetPassword.tsx'
 import ErrorPage from './routes/ErrorPage.tsx'
 import SharedWishList from './routes/SharedWishList.tsx'
+import { CancelReservation, ConfirmReservation } from './routes/ReservationLink.tsx'
 
 function App() {
   return (
@@ -30,6 +31,9 @@ function App() {
 
           {/* Guest view of a wishlist through its share link, works logged in or not */}
           <Route path='share/:slug' element={<SharedWishList />} />
+          {/* Links from the guest reservation emails, logged in or not */}
+          <Route path='reservations/confirm' element={<ConfirmReservation />} />
+          <Route path='reservations/cancel' element={<CancelReservation />} />
 
           {/* Opened from the reset email, works logged in or not */}
           <Route path='reset-password' element={<ResetPassword />} />

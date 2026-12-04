@@ -157,7 +157,17 @@ function SharedWishList({ slug }: { slug: string }) {
         </>
       )}
 
-      {openItem && <ItemDialog key={openItem.id} item={openItem} guest ownList={isOwnList} onClose={closeDialog} />}
+      {openItem && (
+        <ItemDialog
+          key={openItem.id}
+          item={openItem}
+          guest
+          shareSlug={slug}
+          ownList={isOwnList}
+          onClose={closeDialog}
+          onStale={() => void load()}
+        />
+      )}
     </section>
   )
 }

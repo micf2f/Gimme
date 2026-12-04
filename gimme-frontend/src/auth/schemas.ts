@@ -39,6 +39,11 @@ export const forgotPasswordSchema = z.object({
   email,
 })
 
+/** Guest reserving a wish on a shared list (mirrors gimme-backend/src/validation/reservationSchemas.ts) */
+export const reserveSchema = z.object({
+  email,
+})
+
 export const resetPasswordSchema = z.object({
   password: newPassword,
   confirm: z.string().min(1, 'Repeat the password'),
@@ -63,3 +68,4 @@ export type DeleteAccountValues = z.input<typeof deleteAccountSchema>
 export type RegisterValues = z.input<typeof registerSchema>
 export type ForgotPasswordValues = z.input<typeof forgotPasswordSchema>
 export type ResetPasswordValues = z.input<typeof resetPasswordSchema>
+export type ReserveValues = z.input<typeof reserveSchema>
