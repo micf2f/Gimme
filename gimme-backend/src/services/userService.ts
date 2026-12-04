@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt'
 import type { Types } from 'mongoose'
 import { env } from '../config/env.js'
+import type { ThemeId } from '../config/themes.js'
 import { AppError } from '../errors/AppError.js'
 import { mailer } from '../mail/mailer.js'
 import { passwordResetEmail } from '../mail/templates/passwordReset.js'
@@ -20,13 +21,14 @@ import { createDefaultWishlist, deleteWishlistsByOwner } from './wishlistService
 
 const BCRYPT_ROUNDS = 12
 
-export type PublicUser = { id: string, email: string, nickname: string }
+export type PublicUser = { id: string, email: string, nickname: string, theme: ThemeId | null }
 export type AuthResult = { user: PublicUser, accessToken: string, refreshToken: string }
 
-const toPublicUser = (user: Pick<UserDoc, '_id' | 'email' | 'nickname'>): PublicUser => ({
+const toPublicUser = (user: Pick<UserDoc, '_id' | 'email' | 'nickname' | 'theme'>): PublicUser => ({
   id: user._id.toString(),
   email: user.email,
   nickname: user.nickname,
+  theme: user.theme ?? null,
 })
 
 const issueTokens = async (userId: Types.ObjectId | string) => {
@@ -150,8 +152,12 @@ export const getUserById = async (id: string): Promise<PublicUser> => {
   return toPublicUser(user)
 }
 
-export const updateUser = async (id: string, { nickname }: UpdateUserInput): Promise<PublicUser> => {
-  const user = await User.findByIdAndUpdate(id, { nickname }, { new: true, runValidators: true })
+export const updateUser = async (id: string, { nickname, theme }: UpdateUserInput): Promise<PublicUser> => {
+  const changes: Record<string, unknown> = {}
+  if (nickname !== undefined) changes.nickname = nickname
+  if (theme !== undefined) changes.theme = theme
+
+  const user = await User.findByIdAndUpdate(id, { $set: changes }, { new: true, runValidators: true })
   if (!user) {
     throw new AppError(404, 'User not found')
   }

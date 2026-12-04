@@ -4,6 +4,7 @@ import express from 'express'
 import { env } from './config/env.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import imageRoutes from './routes/imageRoutes.js'
+import shareRoutes from './routes/shareRoutes.js'
 import userRoutes from './routes/userRoutes.js'
 import wishlistRoutes from './routes/wishlistRoutes.js'
 
@@ -24,6 +25,7 @@ app.get('/health', (_req, res) => {
 app.use('/user', userRoutes)
 app.use('/wishlist', wishlistRoutes)
 app.use('/images', imageRoutes)
+app.use('/share', shareRoutes)
 
 app.use((_req, res) => {
   res.status(404).json({ message: 'Not found' })

@@ -62,7 +62,7 @@ Validated on startup. The server exits with a list of problems if any are missin
 src/
   server.ts            entry: connect DB, start listening
   app.ts               express app: CORS, JSON, cookies, routes, 404, error handler
-  config/              env.ts (validated env), db.ts, limits.ts (25 items, lengths, image sizes)
+  config/              env.ts (validated env), db.ts, limits.ts (25 items, lengths, image sizes), themes.ts (theme ids)
   routes/              URL → middleware → controller
   controllers/         HTTP in/out only (status codes, cookies)
   services/            business logic, throws AppError
@@ -126,7 +126,10 @@ type User = {
   id: string        // MongoDB id
   email: string     // always lowercase
   nickname: string  // display name
+  theme: ThemeId | null  // the wishlist's look, also shown to guests; null = never picked
 }
+
+type ThemeId = 'pink' | 'mono' | 'strict' | 'neon' | 'funny' | 'forest' | 'sky' | 'burgundy'
 ```
 
 The password (or its hash) is never returned.
@@ -150,13 +153,14 @@ The password (or its hash) is never returned.
 | POST | `/user/password/forgot` | — | Send password reset email |
 | POST | `/user/password/reset` | — | Set new password from email link |
 | GET | `/user/me` | ✅ | Current user |
-| PATCH | `/user/me` | ✅ | Change nickname |
+| PATCH | `/user/me` | ✅ | Change nickname and/or theme |
 | DELETE | `/user/me` | ✅ | Delete account |
 | GET | `/wishlist/me` | ✅ | Current user's wishlist (share link slug) |
 | GET | `/wishlist/me/items` | ✅ | List items (newest first) |
 | POST | `/wishlist/me/items` | ✅ | Add item (optionally with a photo) |
 | PATCH | `/wishlist/me/items/:itemId` | ✅ | Edit item / change or remove photo |
 | DELETE | `/wishlist/me/items/:itemId` | ✅ | Delete item (not if reserved) |
+| GET | `/share/:slug` | — | Guest view of a wishlist (by share link) |
 | GET | `/images/:id` | — | Item photo (WebP) |
 | GET | `/health` | — | Liveness check |
 
@@ -249,18 +253,20 @@ On success the password changes and the user is **logged out on every device**, 
 | 401 | `"Not authenticated"`: no access cookie, or it expired. Try refresh. |
 | 404 | `"User not found"`: the account was deleted (e.g. from another device) |
 
-### `PATCH /user/me` 🔒 — change nickname
+### `PATCH /user/me` 🔒 — change nickname and/or theme
 
-Only `nickname` can be changed for now.
+Send one or both fields; the other one stays as it is.
 
 ```json
-{ "nickname": "Anna 🐱" }
+{ "nickname": "Anna 🐱", "theme": "pink" }
 ```
+
+`theme` is stored on the account, so it follows the user to other devices and guests see the wishlist in it. It starts as `null` (never picked): the frontend should then save the theme it already uses locally. The view (photo / card / list) is not stored on the server, it stays per device.
 
 | Status | Body |
 |---|---|
 | **200** | `{ "data": User }` (updated) |
-| 400 | Validation failed |
+| 400 | Validation failed: bad nickname, unknown theme, or `"Nothing to update"` (empty body) |
 | 401 | `"Not authenticated"` |
 | 404 | `"User not found"` |
 
@@ -292,7 +298,7 @@ type Wishlist = {
 }
 ```
 
-The guest share link is `${frontend origin}/share/${shareSlug}`. The guest page itself is coming in a later step.
+The guest share link is `${frontend origin}/share/${shareSlug}`; that page loads its data from `GET /share/:slug`.
 
 | Status | Body |
 |---|---|
@@ -407,6 +413,27 @@ Deletes the item and its photo.
 | 404 | `"Item not found"` |
 | 409 | `"This item is reserved by a guest and can't be deleted"` |
 
+### `GET /share/:slug` — guest view
+
+Public, no login. Guests reach a wishlist **only** through this link. Read-only.
+
+```ts
+type SharedWishlist = {
+  title: string          // "My wishlist"
+  ownerNickname: string  // for the "Meow's wishlist" heading; the owner's email/id are never sent
+  theme: ThemeId         // the owner's theme ('mono' if they never picked one); guests can't change it
+  items: Item[]          // same shape as the owner's list, newest first; `isReserved` only, never who
+}
+```
+
+The response has `Cache-Control: no-store` (reservations change). Rate-limited: 60 requests / minute / IP.
+
+| Status | Body |
+|---|---|
+| **200** | `{ "data": SharedWishlist }` |
+| 404 | `"Wishlist not found"`: unknown link, or the account was deleted |
+| 429 | `"Too many requests, try again later"` |
+
 ### `GET /images/:id`
 
 Public (guests will see photos too). Returns `image/webp` with `Cache-Control: immutable`, because a changed photo always gets a **new** id/path. `404` if it was deleted.
@@ -429,7 +456,7 @@ Public (guests will see photos too). Returns `image/webp` with `Cache-Control: i
 
 | Collection | Fields |
 |---|---|
-| `users` | `email` (unique), `nickname`, `passwordHash` (hidden from queries by default), timestamps |
+| `users` | `email` (unique), `nickname`, `passwordHash` (hidden from queries by default), `theme` (theme id or null), timestamps |
 | `wishlists` | `ownerId` → user, `title` ("My wishlist"), `shareSlug` (random 12-char id for the share link), `itemCount` (for the 25-item limit), timestamps. One is created on sign-up. |
 | `items` | `wishlistId`, `ownerId`, `title`, `url`, `imageId` → images, `imageAspect`, `price` `{ amount, currency }`, `note`, `reservation` `{ email, reservedAt, cancelTokenHash }` or null (step 4), timestamps |
 | `images` | `ownerId`, `contentType` (`image/webp`), `data` (bytes), `size`, `width`, `height`, timestamps. Never modified: a new photo is a new document. |
@@ -439,7 +466,7 @@ Public (guests will see photos too). Returns `image/webp` with `Cache-Control: i
 
 1. ✅ **Accounts:** register, login, sessions, password reset, nickname, delete account, auto-created wishlist
 2. ✅ **Items:** owner adds, edits and deletes items, with an optional photo (file, pasted screenshot or link). **Limit: 25 items per wishlist.**
-3. **Sharing:** public read-only `GET /share/:slug` (guests access a wishlist **only** by link).
+3. ✅ **Sharing:** public read-only `GET /share/:slug` (guests access a wishlist **only** by link), in the owner's theme (saved on the account).
 4. **Reservations (no guest accounts):** guest enters their email → gets a "confirm reservation" email (the item stays free until then; first confirm wins) → after confirming, a second email with a cancel link. **Limit: 3 reservations per email per wishlist.** Owner sees "reserved" but not by whom, and can't edit or delete a reserved item.
 5. **Tests:** automated API tests
 

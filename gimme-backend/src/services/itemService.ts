@@ -23,7 +23,7 @@ export type ItemDto = {
 }
 
 // The owner only learns *that* an item is reserved, never who reserved it
-const toDto = (item: ItemDoc): ItemDto => ({
+export const toItemDto = (item: ItemDoc): ItemDto => ({
   id: item._id.toString(),
   title: item.title,
   url: item.url ?? null,
@@ -60,7 +60,7 @@ const pickImageSource = (file: Buffer | undefined, imageUrl: string | null | und
 export const listMyItems = async (ownerId: string) => {
   const wishlist = await getMyWishlistDoc(ownerId)
   const items = await Item.find({ wishlistId: wishlist._id }).sort({ createdAt: -1, _id: -1 }).lean<ItemDoc[]>()
-  return { items: items.map(toDto), limit: ITEMS_PER_WISHLIST }
+  return { items: items.map(toItemDto), limit: ITEMS_PER_WISHLIST }
 }
 
 export const createItem = async (ownerId: string, input: CreateItemInput, file?: Buffer): Promise<ItemDto> => {
@@ -95,7 +95,7 @@ export const createItem = async (ownerId: string, input: CreateItemInput, file?:
       price: input.price ?? null,
       note: input.note ?? null,
     })
-    return toDto(item.toObject())
+    return toItemDto(item.toObject())
   } catch (error) {
     // Give the slot back and drop the orphan image (bad image link, invalid file, DB error...)
     await Wishlist.updateOne({ _id: wishlist._id, itemCount: { $gt: 0 } }, { $inc: { itemCount: -1 } })
@@ -159,7 +159,7 @@ export const updateItem = async (
   if (oldImageId && (!updated.imageId || !oldImageId.equals(updated.imageId))) {
     await deleteImage(oldImageId)
   }
-  return toDto(updated)
+  return toItemDto(updated)
 }
 
 export const deleteItem = async (ownerId: string, itemId: string) => {

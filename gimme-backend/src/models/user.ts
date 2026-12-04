@@ -1,4 +1,5 @@
 import mongoose, { type InferSchemaType } from 'mongoose'
+import { THEMES } from '../config/themes.js'
 
 const userSchema = new mongoose.Schema({
   email: {
@@ -20,6 +21,13 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: true,
     select: false,
+  },
+  // The wishlist's look, also shown to guests. null = never picked: the frontend keeps its local
+  // theme and saves it here, guests get DEFAULT_THEME.
+  theme: {
+    type: String,
+    enum: THEMES,
+    default: null,
   },
 }, { timestamps: true })
 

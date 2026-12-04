@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { THEMES } from '../config/themes.js'
 
 const email = z.string().trim().max(254, 'Email must be at most 254 characters').pipe(z.email().toLowerCase())
 
@@ -25,9 +26,11 @@ export const loginSchema = z.object({
   password: z.string().min(1),
 })
 
+// Each field is optional, but at least one must be sent
 export const updateUserSchema = z.object({
-  nickname,
-})
+  nickname: nickname.optional(),
+  theme: z.enum(THEMES, 'Unknown theme').optional(),
+}).refine(value => value.nickname !== undefined || value.theme !== undefined, 'Nothing to update')
 
 export const deleteUserSchema = z.object({
   password: z.string().min(1),

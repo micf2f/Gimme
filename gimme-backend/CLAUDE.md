@@ -56,12 +56,15 @@ Requests go `routes/` → `controllers/` → `services/` → `models/`. Request 
 - `POST /user/refresh`, `POST /user/logout`
 - `POST /user/password/forgot` `{ email }` → emails `${CLIENT_URL}/reset-password?token=...`
 - `POST /user/password/reset` `{ token, password }`
-- `GET /user/me`, `PATCH /user/me` `{ nickname }`, `DELETE /user/me` `{ password }` (requireUser; wrong password → 403)
+- `GET /user/me`, `PATCH /user/me` `{ nickname?, theme? }` (at least one), `DELETE /user/me` `{ password }` (requireUser; wrong password → 403)
 
 ### Routes (`/wishlist`)
 - `GET /wishlist/me` (requireUser) → `{ id, title, shareSlug }` of the user's wishlist (created on the fly if missing, `wishlistService.getMyWishlistDoc`).
 - `GET/POST /wishlist/me/items`, `PATCH/DELETE /wishlist/me/items/:itemId` (requireUser). List is newest first. Create/edit bodies go through `itemBody(schema)` (`src/middleware/itemBody.ts`), not `validateBody`: JSON, or multipart with a `data` JSON string part + optional `image` file part (multer, memory, 5 MB). Only one of file / `imageUrl` / `removeImage` per request.
 - `GET /images/:id` (public) — serves the stored WebP with `Cache-Control: immutable`.
+
+### Routes (`/share`)
+- `GET /share/:slug` (public, 60/min/IP, `Cache-Control: no-store`) → `{ title, ownerNickname, theme, items }` (`shareService`). Items use the same `toItemDto` as the owner's list, so guests also get `isReserved` only. Never add the owner's email or id here. Unknown slug or deleted owner → 404.
 
 ### Items & images
 - Limits live in `src/config/limits.ts` (25 items per wishlist, lengths, image sizes). Item DTO never exposes `reservation`, only `isReserved`.
@@ -71,7 +74,8 @@ Requests go `routes/` → `controllers/` → `services/` → `models/`. Request 
 - Photos: `imageService.saveImage(ownerId, source)` takes a file buffer or a URL. URLs are **downloaded by the server** (shops that block hotlinking) through an SSRF guard: http(s) only, every resolved IP (and literal IPs, and each of ≤3 redirects) checked against private/loopback/link-local ranges, 10 s timeout, 5 MB cap. Everything goes through sharp: EXIF rotate, fit 1200×1200 (proportions kept), WebP; `saveImage` returns `{ id, aspect }` and the item stores `imageAspect` (height/width) so the frontend can reserve space. Images are immutable (a new photo = new document; the old one is deleted after the item is saved), one per item at most. `images` is a separate collection so listing items never loads bytes.
 
 ### Data
-- `users` — email (unique, lowercase; the only login identifier), nickname, passwordHash
+- `users` — email (unique, lowercase; the only login identifier), nickname, passwordHash, theme
+  - `theme` — one of `THEMES` (`src/config/themes.ts`, keep in sync with the frontend's `src/theme/themes.ts`) or null = never picked. Guests see `theme ?? DEFAULT_THEME`. The view (photo/card/list) is deliberately not stored: it's per device.
   - `nickname` is a display name only ("Anna Meow's wishlist"): free format (spaces, any case, emoji), **not unique**, 2–30 chars after trimming and collapsing whitespace. Never look users up by nickname — guests reach a wishlist only through its share link.
 - `wishlists` — ownerId (indexed, not unique: multiple lists planned), title, shareSlug (unique nanoid), itemCount. One is created on register via `wishlistService.createDefaultWishlist`.
 - `items` — wishlistId, ownerId, title, url, imageId, imageAspect, price, note, reservation (`{ email, reservedAt, cancelTokenHash }` or null; filled in step 4). Index `{ wishlistId, createdAt: -1 }`.
