@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { PlusIcon } from '@heroicons/react/24/solid'
+import { ApiError } from '../api/client.ts'
 import { itemsApi, type Item } from '../api/items.ts'
 import { shareUrl, wishlistApi, type Wishlist } from '../api/wishlist.ts'
 import { useAuth } from '../auth/authContext.ts'
@@ -64,6 +65,27 @@ export default function WishList() {
   const updateItems = (change: (items: Item[]) => Item[]) =>
     setState(current => current.status === 'ready' ? { ...current, items: change(current.items) } : current)
 
+  // Drag-and-drop: show the new order at once, save it in the background. Only the newest save's answer
+  // counts (fast drags in a row); if saving fails the old order comes back with a message.
+  const [reorderError, setReorderError] = useState<string | null>(null)
+  const reorderRun = useRef(0)
+  const reorder = async (ids: string[]) => {
+    const run = ++reorderRun.current
+    const before = items
+    setReorderError(null)
+    updateItems(list => ids.map(id => list.find(item => item.id === id)).filter((item): item is Item => Boolean(item)))
+    try {
+      const saved = await itemsApi.reorder(ids)
+      if (run === reorderRun.current) setState({ status: 'ready', ...saved })
+    } catch (error) {
+      if (run !== reorderRun.current) return
+      setReorderError(error instanceof Error ? error.message : 'Couldn’t save the new order')
+      // 409: the list changed elsewhere, so load the real one; otherwise put the old order back
+      if (error instanceof ApiError && error.status === 409) void loadItems()
+      else updateItems(() => before)
+    }
+  }
+
   const openItemDialog = (item: Item) => setDialog({ kind: 'item', id: item.id })
   const openAdd = () => setDialog({ kind: 'add' })
 
@@ -126,7 +148,9 @@ export default function WishList() {
         </EmptyState>
       )}
 
-      {state.status === 'ready' && items.length > 0 && <WishGrid items={items} view={view} onOpen={openItemDialog} />}
+      {reorderError && <div className='mb-4'><FormAlert>{reorderError}</FormAlert></div>}
+
+      {state.status === 'ready' && items.length > 0 && <WishGrid items={items} view={view} onOpen={openItemDialog} onReorder={ids => void reorder(ids)} />}
 
       {dialog?.kind === 'add' && (
         <ItemDialog

@@ -1,3 +1,5 @@
+import type { CSSProperties, Ref } from 'react'
+import type { DraggableSyntheticListeners } from '@dnd-kit/core'
 import { displayAspect, formatPrice, hostname, itemImageSrc, type Item } from '../api/items.ts'
 import { useAppSettings } from '../theme/settingsContext.ts'
 import { wishTitleClass, wishTitleGridClass } from './items/titleStyles.ts'
@@ -9,6 +11,22 @@ type Props = {
   view: ViewId
   /** Opens the details dialog */
   onOpen: (item: Item) => void
+  /** Photo / card views: where the masonry grid puts the card, and its height measurer (useMasonry) */
+  style?: CSSProperties
+  measureRef?: Ref<HTMLElement>
+  /** Owner's grid: drag-and-drop (MasonryGrid). Listeners go on the whole card; `dragging` = this card's
+   * place while it's being dragged (shown faded) */
+  dragListeners?: DraggableSyntheticListeners
+  dragging?: boolean
+}
+
+/**
+ * Draggable cards: no text selection, no "save image" callout or native image drag, no context menu on a
+ * long press (that's how a drag starts on phones)
+ */
+const draggableClass = 'touch-manipulation select-none [-webkit-touch-callout:none] [&_img]:[-webkit-user-drag:none]'
+const preventTouchMenu = (event: React.MouseEvent) => {
+  if ((event.nativeEvent as PointerEvent).pointerType !== 'mouse') event.preventDefault()
 }
 
 /**
@@ -72,11 +90,19 @@ function OpenButton({ item, onOpen }: { item: Item, onOpen: Props['onOpen'] }) {
   )
 }
 
-export default function WishItem({ item, view, onOpen }: Props) {
+export default function WishItem({ item, view, onOpen, style, measureRef, dragListeners, dragging = false }: Props) {
   const { themeDef } = useAppSettings()
   const { link: LinkIcon, price: PriceIcon } = themeDef.icons
   // Photo and card views keep each photo's proportions; no photo → square placeholder
   const aspect = displayAspect(item)
+  const drag = dragListeners
+    ? {
+        ...dragListeners,
+        'onContextMenu': preventTouchMenu,
+        'data-dragging': dragging || undefined,
+      }
+    : {}
+  const dragClass = dragListeners ? ` ${draggableClass} ${dragging ? 'opacity-30' : ''}` : ''
 
   if (view === 'photo') {
     return (
@@ -84,7 +110,11 @@ export default function WishItem({ item, view, onOpen }: Props) {
         title={item.isReserved ? `${item.title} (reserved)` : item.title}
         data-view='photo'
         data-reserved={item.isReserved || undefined}
-        className={`${cardBase} mb-2 block break-inside-avoid sm:mb-3 lg:mb-4`}
+        className={`${cardBase} block${dragClass}`}
+        style={style}
+        ref={measureRef}
+        data-masonry-id={item.id}
+        {...drag}
       >
         <div style={{ aspectRatio: `1 / ${aspect}` }} className='wish-photo relative overflow-hidden'>
           <WishPhoto item={item} className='h-full' showTitle />
@@ -100,7 +130,11 @@ export default function WishItem({ item, view, onOpen }: Props) {
       <article
         data-view='card'
         data-reserved={item.isReserved || undefined}
-        className={`${cardBase} mb-2 block break-inside-avoid sm:mb-3 lg:mb-4`}
+        className={`${cardBase} block${dragClass}`}
+        style={style}
+        ref={measureRef}
+        data-masonry-id={item.id}
+        {...drag}
       >
         <div style={{ aspectRatio: `1 / ${aspect}` }} className='wish-photo relative overflow-hidden'>
           <WishPhoto item={item} className='h-full' />

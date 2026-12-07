@@ -4,6 +4,7 @@ import { useAppSettings } from '../../theme/settingsContext.ts'
 import type { ViewId } from '../../theme/themes.ts'
 import Button from '../ui/Button.tsx'
 import WishItem from '../WishItem.tsx'
+import MasonryGrid from './MasonryGrid.tsx'
 
 /** Pieces shared by the owner's wishlist and the guest page, so both always look the same */
 
@@ -34,8 +35,14 @@ export function WishlistHeading({ nickname, children }: { nickname: string | und
   )
 }
 
-/** Masonry columns for photo / card views (2 on phones, 3 on tablets, 4–5 on desktops), one centred column for the list view */
-export function WishGrid({ items, view, onOpen }: { items: Item[], view: ViewId, onOpen: (item: Item) => void }) {
+/** Photo / card views: Pinterest-style masonry (2 columns on phones, 3 on tablets, 4–5 on desktops); list view: one centred column */
+export function WishGrid({ items, view, onOpen, onReorder }: {
+  items: Item[]
+  view: ViewId
+  onOpen: (item: Item) => void
+  /** Owner only: drag-and-drop in photo / card views (list view just follows the order) */
+  onReorder?: (ids: string[]) => void
+}) {
   if (view === 'list') {
     return (
       <div className='mx-auto flex max-w-3xl flex-col gap-3 sm:gap-4'>
@@ -43,12 +50,7 @@ export function WishGrid({ items, view, onOpen }: { items: Item[], view: ViewId,
       </div>
     )
   }
-  return (
-    // phone: 1 per row, tablet (640–1023px): 2, desktop: 4–5
-    <div className='columns-2 gap-2 sm:columns-3 sm:gap-3 lg:columns-4 lg:gap-4 xl:columns-5'>
-      {items.map(item => <WishItem key={item.id} item={item} view={view} onOpen={onOpen} />)}
-    </div>
-  )
+  return <MasonryGrid items={items} view={view} onOpen={onOpen} onReorder={onReorder} />
 }
 
 /** Grey placeholders while the list loads */

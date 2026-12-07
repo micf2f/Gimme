@@ -78,6 +78,9 @@ export const itemsApi = {
    * A reserved wish needs a reason (409 without one): `gifted` moves it to the archive (no email),
    * `changed_mind` deletes it and emails the guest. A free wish needs none.
    */
+  /** Drag-and-drop: every wish id in the new order; answers with the list in that order (409 = list changed meanwhile) */
+  reorder: (ids: string[]) =>
+    request<{ items: Item[], limit: number }>('/wishlist/me/items/order', { method: 'PUT', body: { ids }, auth: true }),
   remove: (id: string, reason?: RemoveReason) =>
     request<null>(`/wishlist/me/items/${id}`, { method: 'DELETE', body: reason ? { reason } : undefined, auth: true }),
 }
