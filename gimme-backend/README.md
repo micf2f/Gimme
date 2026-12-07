@@ -62,7 +62,7 @@ Validated on startup. The server exits with a list of problems if any are missin
 src/
   server.ts            entry: connect DB, start listening
   app.ts               express app: CORS, JSON, cookies, routes, 404, error handler
-  config/              env.ts (validated env), db.ts, limits.ts (25 items, lengths, image sizes), themes.ts (theme ids)
+  config/              env.ts (validated env), db.ts, limits.ts (30 items, lengths, image sizes), themes.ts (theme ids)
   routes/              URL → middleware → controller
   controllers/         HTTP in/out only (status codes, cookies)
   services/            business logic, throws AppError
@@ -127,9 +127,11 @@ type User = {
   email: string     // always lowercase
   nickname: string  // display name
   theme: ThemeId | null  // the wishlist's look, also shown to guests; null = never picked
+  emailVerified: boolean       // confirmed through the link sent when notifications were first turned on
+  notifyReservations: boolean  // the notifications switch; true + emailVerified false = waiting for the link
 }
 
-type ThemeId = 'pink' | 'mono' | 'strict' | 'neon' | 'funny' | 'forest' | 'sky' | 'burgundy'
+type ThemeId = 'pink' | 'mono' | 'strict' | 'neon' | 'funny' | 'forest' | 'sky' | 'burgundy' | 'cat'
 ```
 
 The password (or its hash) is never returned.
@@ -152,8 +154,10 @@ The password (or its hash) is never returned.
 | POST | `/user/logout` | — | Log out |
 | POST | `/user/password/forgot` | — | Send password reset email |
 | POST | `/user/password/reset` | — | Set new password from email link |
+| POST | `/user/email/verify` | — | Confirm the email (token from the email link) |
 | GET | `/user/me` | ✅ | Current user |
 | PATCH | `/user/me` | ✅ | Change nickname and/or theme |
+| PUT | `/user/me/notifications` | ✅ | Turn email notifications on / off |
 | DELETE | `/user/me` | ✅ | Delete account |
 | GET | `/wishlist/me` | ✅ | Current user's wishlist (share link slug) |
 | GET | `/wishlist/me/items` | ✅ | List items (newest first) |
@@ -274,6 +278,39 @@ Send one or both fields; the other one stays as it is.
 | 401 | `"Not authenticated"` |
 | 404 | `"User not found"` |
 
+### `PUT /user/me/notifications` 🔒 — email notifications on / off
+
+When on, the owner gets an email (in their wishlist's theme, with a card of the wish) each time a guest **reserves** one of their wishes or **cancels** a reservation. The email never says who.
+
+```json
+{ "enabled": true }
+```
+
+- Email already confirmed (`emailVerified: true`): on / off is instant.
+- Email not confirmed yet and `enabled: true`: the switch is saved as on and a **"confirm your email"** email goes out (link `${CLIENT_URL}/verify-email?token=...`, valid 24 h, only the newest link works). Nothing is sent to the owner until the link is opened. Show "check your inbox" while `notifyReservations && !emailVerified`; sending `enabled: true` again resends the link (at most once a minute).
+
+| Status | Body |
+|---|---|
+| **200** | `{ "data": User }` (updated) |
+| 400 | Validation failed (`enabled` must be a boolean) |
+| 401 | `"Not authenticated"` |
+| 404 | `"User not found"` |
+| 429 | `"We’ve just sent you a link. Please wait a minute before asking for a new one"` (the switch is still saved as on) |
+
+### `POST /user/email/verify` — confirm the email
+
+The frontend needs a **`/verify-email` page**. It reads `token` from the URL query and POSTs it (mail scanners open GET links, so the link itself changes nothing). Works without being logged in: the link may open in another browser. Rate-limited: 30 / 15 min / IP.
+
+```json
+{ "token": "<token from the link>" }
+```
+
+| Status | Body |
+|---|---|
+| **200** | `{ "data": { "notifyReservations": boolean } }`: the email is confirmed; notifications are on if the switch still is |
+| 400 | Validation failed, or `"This link has expired or was already used"` |
+| 429 | Too many requests |
+
 ### `DELETE /user/me` 🔒 — delete account
 
 Asks for the password again as confirmation. Permanently deletes the user, their wishlist, items, photos and all sessions. The same email can register again afterwards.
@@ -311,7 +348,7 @@ The guest share link is `${frontend origin}/share/${shareSlug}`; that page loads
 
 ## Items 🔒
 
-A wishlist holds at most **25 items**. Each item has **at most one photo**, which is optional and can be added, replaced or removed at any time.
+A wishlist holds at most **30 items**. Each item has **at most one photo**, which is optional and can be added, replaced or removed at any time.
 
 ```ts
 type Item = {
@@ -370,7 +407,7 @@ Newest first.
 
 | Status | Body |
 |---|---|
-| **200** | `{ "data": { "items": Item[], "limit": 25 } }` |
+| **200** | `{ "data": { "items": Item[], "limit": 30 } }` |
 | 401 | `"Not authenticated"` |
 
 ### `POST /wishlist/me/items` 🔒 — add
@@ -386,7 +423,7 @@ JSON or multipart (see above).
 | **201** | `{ "data": Item }` |
 | 400 | Validation failed (`errors` per field: `title`, `url`, `price`, `note`, `imageUrl`), or a photo error |
 | 401 | `"Not authenticated"` |
-| 409 | `"A wishlist can have at most 25 items"` |
+| 409 | `"A wishlist can have at most 30 items"` |
 | 413 | Photo over 5 MB |
 
 ### `PATCH /wishlist/me/items/:itemId` 🔒 — edit
@@ -526,18 +563,18 @@ Public (guests will see photos too). Returns `image/webp` with `Cache-Control: i
 
 | Collection | Fields |
 |---|---|
-| `users` | `email` (unique), `nickname`, `passwordHash` (hidden from queries by default), `theme` (theme id or null), timestamps |
-| `wishlists` | `ownerId` → user, `title` ("My wishlist"), `shareSlug` (random 12-char id for the share link), `itemCount` (for the 25-item limit), timestamps. One is created on sign-up. |
+| `users` | `email` (unique), `nickname`, `passwordHash` (hidden from queries by default), `theme` (theme id or null), `emailVerifiedAt` (date or null), `notifyReservations` (boolean), timestamps |
+| `wishlists` | `ownerId` → user, `title` ("My wishlist"), `shareSlug` (random 12-char id for the share link), `itemCount` (for the 30-item limit), timestamps. One is created on sign-up. |
 | `items` | `wishlistId`, `ownerId`, `title`, `url`, `imageId` → images, `imageAspect`, `price` `{ amount, currency }`, `note`, `reservation` `{ email, reservedAt, cancelTokenHash }` or null (step 4), timestamps |
 | `images` | `ownerId`, `contentType` (`image/webp`), `data` (bytes), `size`, `width`, `height`, timestamps. Never modified: a new photo is a new document. |
 | `reservationrequests` | Pending (unconfirmed) reservations: `tokenHash`, `itemId`, `wishlistId`, `email`, `expiresAt` (24 h, removed automatically) |
 | `reservationquotas` | `wishlistId` + `email` (unique) → `count` of confirmed reservations (max 3), taken atomically |
-| `authtokens` | `type` (`refresh` / `password_reset`), `userId`, `tokenHash` (sha256, the token itself is never stored), `expiresAt` (MongoDB deletes expired rows automatically) |
+| `authtokens` | `type` (`refresh` / `password_reset` / `email_verify`), `userId`, `tokenHash` (sha256, the token itself is never stored), `expiresAt` (MongoDB deletes expired rows automatically) |
 
 ## Roadmap
 
 1. ✅ **Accounts:** register, login, sessions, password reset, nickname, delete account, auto-created wishlist
-2. ✅ **Items:** owner adds, edits and deletes items, with an optional photo (file, pasted screenshot or link). **Limit: 25 items per wishlist.**
+2. ✅ **Items:** owner adds, edits and deletes items, with an optional photo (file, pasted screenshot or link). **Limit: 30 items per wishlist.**
 3. ✅ **Sharing:** public read-only `GET /share/:slug` (guests access a wishlist **only** by link), in the owner's theme (saved on the account).
 4. ✅ **Reservations (no guest accounts):** guest enters their email → gets a "confirm reservation" email (the item stays free until then; first confirm wins) → after confirming, a second email with a cancel link. **Limit: 3 reservations per email per wishlist.** Owner sees "reserved" but not by whom, and can't edit or delete a reserved item.
 5. **Drag and drop:** the owner orders wishes by hand

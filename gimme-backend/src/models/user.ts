@@ -29,6 +29,18 @@ const userSchema = new mongoose.Schema({
     enum: THEMES,
     default: null,
   },
+  // Set when the owner clicks the link from the "confirm your email" email. Sign-up doesn't need it;
+  // only email notifications do.
+  emailVerifiedAt: {
+    type: Date,
+    default: null,
+  },
+  // "Email me when a wish is reserved / a reservation is cancelled". Emails go out only when the email
+  // is verified too; on + not verified = waiting for the confirm link.
+  notifyReservations: {
+    type: Boolean,
+    default: false,
+  },
 }, { timestamps: true })
 
 export type UserDoc = InferSchemaType<typeof userSchema> & { _id: mongoose.Types.ObjectId }

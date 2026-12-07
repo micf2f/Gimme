@@ -4,11 +4,14 @@ import { env } from '../config/env.js'
 import type { ThemeId } from '../config/themes.js'
 import { AppError } from '../errors/AppError.js'
 import { mailer } from '../mail/mailer.js'
+import { verifyEmailEmail } from '../mail/templates/emailVerification.js'
 import { passwordResetEmail } from '../mail/templates/passwordReset.js'
 import { AuthToken } from '../models/authToken.js'
 import { User, type UserDoc } from '../models/user.js'
 import type { LoginInput, RegisterInput, ResetPasswordInput, UpdateUserInput } from '../validation/userSchemas.js'
 import {
+  EMAIL_VERIFY_RESEND_MS,
+  EMAIL_VERIFY_TTL_MS,
   generateOpaqueToken,
   hashToken,
   PASSWORD_RESET_TTL_MS,
@@ -22,14 +25,27 @@ import { createDefaultWishlist, deleteWishlistsByOwner } from './wishlistService
 
 const BCRYPT_ROUNDS = 12
 
-export type PublicUser = { id: string, email: string, nickname: string, theme: ThemeId | null }
+export type PublicUser = {
+  id: string
+  email: string
+  nickname: string
+  theme: ThemeId | null
+  emailVerified: boolean
+  /** The owner's switch. Emails go out only when emailVerified is true too (on + not verified = waiting) */
+  notifyReservations: boolean
+}
 export type AuthResult = { user: PublicUser, accessToken: string, refreshToken: string }
 
-const toPublicUser = (user: Pick<UserDoc, '_id' | 'email' | 'nickname' | 'theme'>): PublicUser => ({
+type UserFields = Pick<UserDoc, '_id' | 'email' | 'nickname' | 'theme'>
+  & Partial<Pick<UserDoc, 'emailVerifiedAt' | 'notifyReservations'>>
+
+const toPublicUser = (user: UserFields): PublicUser => ({
   id: user._id.toString(),
   email: user.email,
   nickname: user.nickname,
   theme: user.theme ?? null,
+  emailVerified: Boolean(user.emailVerifiedAt),
+  notifyReservations: user.notifyReservations ?? false,
 })
 
 const issueTokens = async (userId: Types.ObjectId | string) => {
@@ -163,6 +179,60 @@ export const updateUser = async (id: string, { nickname, theme }: UpdateUserInpu
     throw new AppError(404, 'User not found')
   }
   return toPublicUser(user)
+}
+
+/**
+ * The "email notifications" switch. Off and on are instant once the email is confirmed. Turning it on with
+ * an unconfirmed email saves the wish to be notified and sends a "confirm your email" link (calling it
+ * again resends, at most once a minute); notifications start when the link is opened.
+ */
+export const setNotifications = async (id: string, enabled: boolean): Promise<PublicUser> => {
+  const user = await User.findByIdAndUpdate(id, { $set: { notifyReservations: enabled } }, { new: true })
+  if (!user) {
+    throw new AppError(404, 'User not found')
+  }
+  if (!enabled || user.emailVerifiedAt) {
+    return toPublicUser(user)
+  }
+
+  const last = await AuthToken.findOne({ type: 'email_verify', userId: user._id }).sort({ createdAt: -1 }).lean()
+  if (last && Date.now() - last.createdAt.getTime() < EMAIL_VERIFY_RESEND_MS) {
+    throw new AppError(429, 'We’ve just sent you a link. Please wait a minute before asking for a new one')
+  }
+
+  // Only the newest link works
+  await AuthToken.deleteMany({ type: 'email_verify', userId: user._id })
+  const token = generateOpaqueToken()
+  await AuthToken.create({
+    type: 'email_verify',
+    userId: user._id,
+    tokenHash: hashToken(token),
+    expiresAt: new Date(Date.now() + EMAIL_VERIFY_TTL_MS),
+  })
+
+  await mailer.send({
+    to: user.email,
+    ...verifyEmailEmail({
+      nickname: user.nickname,
+      link: `${env.CLIENT_URL}/verify-email?token=${encodeURIComponent(token)}`,
+      validFor: '24 hours',
+    }),
+  })
+
+  return toPublicUser(user)
+}
+
+/** Opens a "confirm your email" link. Works without being logged in (the link may open in another browser). */
+export const verifyEmail = async (token: string) => {
+  const stored = await AuthToken.findOneAndDelete({ type: 'email_verify', tokenHash: hashToken(token) })
+  if (!stored || stored.expiresAt.getTime() < Date.now()) {
+    throw new AppError(400, 'This link has expired or was already used')
+  }
+  const user = await User.findByIdAndUpdate(stored.userId, { $set: { emailVerifiedAt: new Date() } }, { new: true })
+  if (!user) {
+    throw new AppError(400, 'This link has expired or was already used')
+  }
+  return { notifyReservations: user.notifyReservations }
 }
 
 /**

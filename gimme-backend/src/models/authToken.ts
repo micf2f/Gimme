@@ -1,6 +1,6 @@
 import mongoose from 'mongoose'
 
-export const AUTH_TOKEN_TYPES = ['refresh', 'password_reset'] as const
+export const AUTH_TOKEN_TYPES = ['refresh', 'password_reset', 'email_verify'] as const
 export type AuthTokenType = typeof AUTH_TOKEN_TYPES[number]
 
 /**

@@ -27,8 +27,8 @@ Validated with zod in `src/config/env.ts` (server exits on missing/invalid value
 - `TRUST_PROXY` — number of reverse proxies (default 0); passed to `app.set('trust proxy')` so rate limiting sees real IPs
 - Mail (optional): `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT` (default 587; 465 = TLS), `SMTP_USER`, `SMTP_PASS`. Without `SMTP_HOST`, `src/mail/mailer.ts` prints emails (including reset links) to the server console.
   Email HTML lives in `src/mail/templates/`, two looks:
-  - `layout.ts` (`renderEmail` + `plainText`) = the dark Gimme look (gift icon, one gold button). Account emails use it: password reset, "this wishlist was deleted". Don't restyle it.
-  - `themedLayout.ts` (`renderThemedEmail` + `themedWishCard`) = the OWNER's wishlist theme (9 palettes copied from the frontend's `index.css`, keep in sync). Guest reservation emails use it: "confirm" and "reserved for you", each with a card of the wish (photo attached inline as `cid:` JPEG via `imageService.getEmailPhoto`, so it shows without a public image URL; name, "from X's wishlist", price, shop link, note cut at 220 chars). Gmail ignores web fonts, so each display font has close fallbacks; no background patterns; a photo-less wish shows a text symbol (no SVG in email).
+  - `layout.ts` (`renderEmail` + `plainText`) = the dark Gimme look (gift icon, one gold button). Account emails use it: password reset, "confirm your email", "this wishlist was deleted". Don't restyle it.
+  - `themedLayout.ts` (`renderThemedEmail` + `themedWishCard`) = the OWNER's wishlist theme (9 palettes copied from the frontend's `index.css`, keep in sync). Guest reservation emails use it ("confirm", "reserved for you"), and so do the owner's notifications (`ownerNotifications.ts`: "your wish was reserved" / "a reservation was cancelled", card says "from your wishlist" via `fromLabel`), each with a card of the wish (photo attached inline as `cid:` JPEG via `imageService.getEmailPhoto`, so it shows without a public image URL; name, "from X's wishlist", price, shop link, note cut at 220 chars). Gmail ignores web fonts, so each display font has close fallbacks; no background patterns; a photo-less wish shows a text symbol (no SVG in email).
   Always send a plain-text version too. Every font must support Cyrillic (Ukrainian/Russian nicknames and wish names).
 
 ## Architecture
@@ -47,7 +47,7 @@ Requests go `routes/` → `controllers/` → `services/` → `models/`. Request 
 
 ### Auth
 - Access JWT (15 min, cookie `gimme_access`) + random refresh token (30 days, cookie `gimme_refresh`, path `/user`). Both httpOnly, sameSite lax.
-- Refresh and password-reset tokens are random strings stored only as sha256 hashes in `authtokens` (`type: 'refresh' | 'password_reset'`, TTL index on `expiresAt`). Always filter by `type`. `POST /user/refresh` deletes the used token and issues a new pair (one-time use).
+- Refresh, password-reset and email-confirm tokens are random strings stored only as sha256 hashes in `authtokens` (`type: 'refresh' | 'password_reset' | 'email_verify'`, TTL index on `expiresAt`). Always filter by `type`. `POST /user/refresh` deletes the used token and issues a new pair (one-time use).
 - Password reset: `forgot` always answers the same (no email enumeration), keeps only the newest link (1 h), sends without awaiting, and is rate-limited (5 / 15 min / IP). `reset` consumes the token, sets the new hash and deletes **all** the user's tokens (logs out every device).
 - Input rules: email ≤ 254 chars, lowercased; password 8 chars to **72 bytes** (bcrypt ignores bytes past 72, so the limit is in bytes, not characters).
 - `requireUser` middleware verifies the access cookie and sets `req.user.id` (typed in `src/types/express.d.ts`).
@@ -60,6 +60,7 @@ Requests go `routes/` → `controllers/` → `services/` → `models/`. Request 
 - `POST /user/password/forgot` `{ email }` → emails `${CLIENT_URL}/reset-password?token=...`
 - `POST /user/password/reset` `{ token, password }`
 - `GET /user/me`, `PATCH /user/me` `{ nickname?, theme? }` (at least one), `DELETE /user/me` `{ password }` (requireUser; wrong password → 403)
+- `PUT /user/me/notifications` `{ enabled }` (requireUser). Sign-up never needs a confirmed email; notifications do. Unconfirmed + on → saves `notifyReservations: true` and emails `${CLIENT_URL}/verify-email?token=...` (24 h, newest only, resend ≥ 1 min apart → 429). `POST /user/email/verify` `{ token }` (public, 30/15 min/IP) sets `emailVerifiedAt`. Owner emails go out only when `notifyReservations && emailVerifiedAt` (`reservationService.notifyOwner`, after confirm and cancel; never says who).
 
 ### Routes (`/wishlist`)
 - `GET /wishlist/me` (requireUser) → `{ id, title, shareSlug }` of the user's wishlist (created on the fly if missing, `wishlistService.getMyWishlistDoc`).
@@ -78,14 +79,14 @@ Requests go `routes/` → `controllers/` → `services/` → `models/`. Request 
 - Testing tip: run a second server with `SMTP_HOST= PORT=3100 TRUST_PROXY=1` so emails (with tokens) print to its console instead of going out, and send a different `X-Forwarded-For` per request to stay under the rate limits. On Windows stop it by PID: stopping the shell leaves the node child running.
 
 ### Items & images
-- Limits live in `src/config/limits.ts` (25 items per wishlist, lengths, image sizes). Item DTO never exposes `reservation`, only `isReserved`.
-- **25-item limit is race-safe:** `itemService.createItem` first does a conditional `$inc` on `wishlist.itemCount` (filter `itemCount < 25` or missing — old wishlists have no field), and gives the slot back if anything later fails. `deleteItem` decrements. Keep `itemCount` in sync whenever items are created/deleted.
+- Limits live in `src/config/limits.ts` (30 items per wishlist, lengths, image sizes). Item DTO never exposes `reservation`, only `isReserved`.
+- **30-item limit is race-safe:** `itemService.createItem` first does a conditional `$inc` on `wishlist.itemCount` (filter `itemCount < 30` or missing — old wishlists have no field), and gives the slot back if anything later fails. `deleteItem` decrements. Keep `itemCount` in sync whenever items are created/deleted.
 - Reserved items can't be edited or deleted (product rule): both writes filter on `reservation: null` atomically → 409.
 - Price is `{ amount (integer minor units), currency (ISO 4217, from `Intl.supportedValuesOf`) }` or null.
 - Photos: `imageService.saveImage(ownerId, source)` takes a file buffer or a URL. URLs are **downloaded by the server** (shops that block hotlinking) through an SSRF guard: http(s) only, every resolved IP (and literal IPs, and each of ≤3 redirects) checked against private/loopback/link-local ranges, 10 s timeout, 5 MB cap. Everything goes through sharp: EXIF rotate, fit 1200×1200 (proportions kept), WebP; `saveImage` returns `{ id, aspect }` and the item stores `imageAspect` (height/width) so the frontend can reserve space. Images are immutable (a new photo = new document; the old one is deleted after the item is saved), one per item at most. `images` is a separate collection so listing items never loads bytes.
 
 ### Data
-- `users` — email (unique, lowercase; the only login identifier), nickname, passwordHash, theme
+- `users` — email (unique, lowercase; the only login identifier), nickname, passwordHash, theme, emailVerifiedAt, notifyReservations
   - `theme` — one of `THEMES` (`src/config/themes.ts`, keep in sync with the frontend's `src/theme/themes.ts`) or null = never picked. Guests see `theme ?? DEFAULT_THEME`. The view (photo/card/list) is deliberately not stored: it's per device.
   - `nickname` is a display name only ("Anna Meow's wishlist"): free format (spaces, any case, emoji), **not unique**, 2–30 chars after trimming and collapsing whitespace. Never look users up by nickname — guests reach a wishlist only through its share link.
 - `wishlists` — ownerId (indexed, not unique: multiple lists planned), title, shareSlug (unique nanoid), itemCount. One is created on register via `wishlistService.createDefaultWishlist`.

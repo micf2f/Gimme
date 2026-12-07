@@ -195,6 +195,8 @@ export type WishCardInput = {
   price: string | null
   url: string | null
   note: string | null
+  /** Replaces "from X’s wishlist" under the name (owner emails say "from your wishlist") */
+  fromLabel?: string
 }
 
 const NOTE_MAX = 220
@@ -237,7 +239,7 @@ export function themedWishCard(t: EmailTheme, wish: WishCardInput): string {
         <tr>
           <td align="center" style="padding-top:14px;">
             <div style="font-family:${t.display};font-size:${ds(t, 22)}px;line-height:1.35;color:${t.text};${t.displayStyle ?? ''}">${title}</div>
-            <div style="font-family:${body};font-size:13px;color:${t.muted};padding-top:4px;">from ${escapeHtml(wish.ownerNickname)}’s wishlist</div>
+            <div style="font-family:${body};font-size:13px;color:${t.muted};padding-top:4px;">${escapeHtml(wish.fromLabel ?? `from ${wish.ownerNickname}’s wishlist`)}</div>
             ${lines.join('')}
           </td>
         </tr>

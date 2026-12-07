@@ -1,6 +1,6 @@
 /** Product limits in one place, so the frontend docs and the checks never drift apart. */
 
-export const ITEMS_PER_WISHLIST = 25
+export const ITEMS_PER_WISHLIST = 30
 
 export const ITEM_TITLE_MAX = 100
 export const ITEM_NOTE_MAX = 500

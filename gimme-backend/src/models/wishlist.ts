@@ -23,7 +23,7 @@ const wishlistSchema = new mongoose.Schema({
     unique: true,
     default: () => nanoid(12),
   },
-  // Kept in sync by itemService. The 25-item limit is checked on this counter in one atomic update,
+  // Kept in sync by itemService. The 30-item limit is checked on this counter in one atomic update,
   // so two parallel "add item" requests can't both slip past it.
   itemCount: {
     type: Number,

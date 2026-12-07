@@ -67,3 +67,13 @@ export const deleteMe = async (req: Request, res: Response) => {
   clearAuthCookies(res)
   res.status(200).json({ message: 'Account deleted' })
 }
+
+export const setNotifications = async (req: Request, res: Response) => {
+  const user = await userService.setNotifications(currentUserId(req), req.body.enabled)
+  res.status(200).json({ data: user })
+}
+
+export const verifyEmail = async (req: Request, res: Response) => {
+  const result = await userService.verifyEmail(req.body.token)
+  res.status(200).json({ data: result })
+}

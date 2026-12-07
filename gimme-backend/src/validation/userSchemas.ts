@@ -45,7 +45,16 @@ export const resetPasswordSchema = z.object({
   password,
 })
 
+export const notificationsSchema = z.object({
+  enabled: z.boolean(),
+})
+
+export const verifyEmailSchema = z.object({
+  token: z.string().min(1).max(200),
+})
+
 export type RegisterInput = z.infer<typeof registerSchema>
 export type LoginInput = z.infer<typeof loginSchema>
 export type UpdateUserInput = z.infer<typeof updateUserSchema>
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>
+export type NotificationsInput = z.infer<typeof notificationsSchema>

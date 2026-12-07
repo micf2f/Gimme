@@ -3,6 +3,7 @@ import { env } from '../config/env.js'
 import { RESERVATION_CONFIRM_TTL_MS, RESERVATIONS_PER_EMAIL } from '../config/limits.js'
 import { AppError } from '../errors/AppError.js'
 import { mailer, type MailMessage } from '../mail/mailer.js'
+import { reservationCancelledOwnerEmail, wishReservedOwnerEmail } from '../mail/templates/ownerNotifications.js'
 import { confirmReservationEmail, reservedEmail, wishlistDeletedEmail } from '../mail/templates/reservation.js'
 import { DEFAULT_THEME, type ThemeId } from '../config/themes.js'
 import { Item, type ItemDoc } from '../models/item.js'
@@ -76,11 +77,35 @@ const loadWishEmail = async (
  * Not awaited by callers that must answer the same way whatever happens; failures only go to the log.
  * Takes a builder so slow parts (the photo) happen after the response, too.
  */
-const sendLater = (build: () => Promise<MailMessage> | MailMessage, what: string) => {
+const sendLater = (build: () => Promise<MailMessage | null> | MailMessage | null, what: string) => {
   Promise.resolve()
     .then(build)
-    .then(message => mailer.send(message))
+    .then(message => message && mailer.send(message))
     .catch(error => console.error(`Failed to send ${what} email:`, error))
+}
+
+/**
+ * Tells the owner a wish was reserved / its reservation cancelled, if they turned notifications on AND
+ * confirmed their email. Never says who. Not awaited.
+ */
+const notifyOwner = (
+  item: Pick<ItemDoc, 'title' | 'imageId' | 'price' | 'url' | 'note' | 'wishlistId'>,
+  kind: 'reserved' | 'cancelled',
+) => {
+  sendLater(async () => {
+    const wishlist = await Wishlist.findById(item.wishlistId).select('ownerId').lean()
+    const owner = wishlist && await User.findById(wishlist.ownerId)
+      .select('email nickname theme emailVerifiedAt notifyReservations').lean()
+    if (!owner?.notifyReservations || !owner.emailVerifiedAt) return null
+
+    const { wish, inlineImages } = await loadWishEmail(item, owner)
+    const template = kind === 'reserved' ? wishReservedOwnerEmail : reservationCancelledOwnerEmail
+    return {
+      to: owner.email,
+      ...template({ ...wish, wishlistLink: `${env.CLIENT_URL}/wishlist` }),
+      inlineImages,
+    }
+  }, `owner ${kind}`)
 }
 
 /** Takes one of the guest's 3 slots in this wishlist, atomically. false = limit reached. */
@@ -206,6 +231,7 @@ export const confirmReservation = async (token: string): Promise<ReservationResu
       inlineImages,
     }
   }, 'reservation confirmed')
+  notifyOwner(reserved, 'reserved')
 
   return result
 }
@@ -221,6 +247,7 @@ export const cancelReservation = async (token: string): Promise<ReservationResul
     throw new AppError(400, 'This reservation was already cancelled')
   }
   await releaseQuota(item.wishlistId, item.reservation.email)
+  notifyOwner(item, 'cancelled')
 
   return describeItem(item)
 }
