@@ -7,7 +7,7 @@ REST API for **Gimme**, a wishlist app.
 - **Guests** don't need an account: they open the link, see the list, and reserve a gift so two people don't buy the same thing.
 - The owner sees *that* an item is reserved, but never *who* reserved it.
 
-> **Status:** step 1 of the roadmap is done: accounts, login, password reset, and auto-created wishlists. Items, sharing and reservations are next (see [Roadmap](#roadmap)).
+> **Status:** roadmap steps 1–5 are done: accounts, items with photos, sharing, guest reservations with emails, owner notifications, and drag-and-drop ordering. Translations are next (see [Roadmap](#roadmap)).
 
 The frontend lives in [`../gimme-frontend`](../gimme-frontend).
 
@@ -617,11 +617,11 @@ Public (guests will see photos too). Returns `image/webp` with `Cache-Control: i
 2. ✅ **Items:** owner adds, edits and deletes items, with an optional photo (file, pasted screenshot or link). **Limit: 30 items per wishlist.**
 3. ✅ **Sharing:** public read-only `GET /share/:slug` (guests access a wishlist **only** by link), in the owner's theme (saved on the account).
 4. ✅ **Reservations (no guest accounts):** guest enters their email → gets a "confirm reservation" email (the item stays free until then; first confirm wins) → after confirming, a second email with a cancel link. **Limit: 3 reservations per email per wishlist.** Owner sees "reserved" but not by whom. A reserved wish keeps its name and link (an "alternative link" can be added) and the guest is emailed about changes; removing it asks "gifted" (→ archive) or "changed my mind" (→ deleted, guest emailed).
-5. **Drag and drop:** the owner orders wishes by hand
+5. ✅ **Drag and drop:** the owner orders wishes by hand (`PUT /wishlist/me/items/order`); guests see the same order, new wishes go first
 6. **Translations:** English, Russian, Ukrainian, Spanish
 7. **Tests:** automated API tests
 
-Ideas for later: email verification on sign-up, changing email, several wishlists per user, item priority / quantity / categories, reading the photo from a product page link (og:image).
+Ideas for later: keyboard reordering, an archive screen for gifted wishes, a "get a new link" option for guests whose confirm email got lost, email verification on sign-up, changing email, several wishlists per user, item priority / quantity / categories, reading the photo from a product page link (og:image).
 
 ## Deployment notes
 
