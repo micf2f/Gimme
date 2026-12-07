@@ -102,12 +102,21 @@ const itemSchema = new mongoose.Schema({
     enum: ARCHIVE_REASONS,
     default: null,
   },
+  // The owner's order (drag-and-drop): lists are sorted by it, smallest first. A new wish gets -(creation time
+  // in ms), always below everything else, so it lands first. Reordering sets 0, 1, 2... (see reorderItems).
+  position: {
+    type: Number,
+    default: () => -Date.now(),
+  },
 }, { timestamps: true })
 
-// The list is shown newest first
-itemSchema.index({ wishlistId: 1, createdAt: -1 })
+// Lists are shown in the owner's order
+itemSchema.index({ wishlistId: 1, position: 1 })
 // Cancel links find the reservation by this hash; items without a reservation are left out of the index
 itemSchema.index({ 'reservation.cancelTokenHash': 1 }, { unique: true, sparse: true })
+
+/** How every list is sorted: the owner's order (ties, which shouldn't happen: newest first) */
+export const LIST_ORDER = { position: 1, createdAt: -1, _id: -1 } as const
 
 export type ItemDoc = InferSchemaType<typeof itemSchema> & { _id: mongoose.Types.ObjectId }
 

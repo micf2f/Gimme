@@ -163,10 +163,11 @@ The password (or its hash) is never returned.
 | PUT | `/user/me/notifications` | ✅ | Turn email notifications on / off |
 | DELETE | `/user/me` | ✅ | Delete account |
 | GET | `/wishlist/me` | ✅ | Current user's wishlist (share link slug) |
-| GET | `/wishlist/me/items` | ✅ | List items (newest first) |
+| GET | `/wishlist/me/items` | ✅ | List items (owner's order) |
+| PUT | `/wishlist/me/items/order` | ✅ | Save a new order (drag-and-drop) |
 | POST | `/wishlist/me/items` | ✅ | Add item (optionally with a photo) |
 | PATCH | `/wishlist/me/items/:itemId` | ✅ | Edit item / change or remove photo |
-| DELETE | `/wishlist/me/items/:itemId` | ✅ | Delete item (not if reserved) |
+| DELETE | `/wishlist/me/items/:itemId` | ✅ | Delete item (a reserved one needs a reason) |
 | GET | `/share/:slug` | — | Guest view of a wishlist (by share link) |
 | POST | `/share/:slug/items/:itemId/reservation` | — | Guest asks to reserve a wish → "confirm" email |
 | POST | `/reservations/confirm` | — | Confirm a reservation (token from the email) |
@@ -408,11 +409,26 @@ Photo errors are `400` with a `message` to show near the photo picker:
 
 ### `GET /wishlist/me/items` 🔒
 
-Newest first.
+In the owner's order (drag-and-drop). A new wish always comes first.
 
 | Status | Body |
 |---|---|
 | **200** | `{ "data": { "items": Item[], "limit": 30 } }` |
+| 401 | `"Not authenticated"` |
+
+### `PUT /wishlist/me/items/order` 🔒 — reorder (drag-and-drop)
+
+```json
+{ "ids": ["<first wish id>", "<second>", "..."] }
+```
+
+`ids` = every active wish of the list, in the new order (archived ones aren't part of the list).
+
+| Status | Body |
+|---|---|
+| **200** | `{ "data": { "items": Item[], "limit": 30 } }`: the list in its new order |
+| 400 | `"Validation failed"`: `ids` missing, not ids, or more than 30 |
+| 409 | `"Your list has changed meanwhile. Reload the page and try again"`: `ids` isn't exactly the current list (a wish was added or removed elsewhere, duplicates, someone else's id). Nothing changes. |
 | 401 | `"Not authenticated"` |
 
 ### `POST /wishlist/me/items` 🔒 — add
@@ -485,7 +501,7 @@ type SharedWishlist = {
   title: string          // "My wishlist"
   ownerNickname: string  // for the "Meow's wishlist" heading; the owner's email/id are never sent
   theme: ThemeId         // the owner's theme ('mono' if they never picked one); guests can't change it
-  items: Item[]          // same shape as the owner's list, newest first; `isReserved` only, never who
+  items: Item[]          // same shape as the owner's list, in the owner's order; `isReserved` only, never who
 }
 ```
 
@@ -589,7 +605,7 @@ Public (guests will see photos too). Returns `image/webp` with `Cache-Control: i
 |---|---|
 | `users` | `email` (unique), `nickname`, `passwordHash` (hidden from queries by default), `theme` (theme id or null), `emailVerifiedAt` (date or null), `notifyReservations` (boolean), timestamps |
 | `wishlists` | `ownerId` → user, `title` ("My wishlist"), `shareSlug` (random 12-char id for the share link), `itemCount` (for the 30-item limit), timestamps. One is created on sign-up. |
-| `items` | `wishlistId`, `ownerId`, `title`, `url`, `altUrl`, `imageId` → images, `imageAspect`, `price` `{ amount, currency }`, `note`, `reservation` `{ email, reservedAt, cancelTokenHash }` or null (step 4), `archivedAt` + `archivedReason` (`'gifted'`, or null = active), timestamps |
+| `items` | `wishlistId`, `ownerId`, `title`, `url`, `altUrl`, `imageId` → images, `imageAspect`, `price` `{ amount, currency }`, `note`, `reservation` `{ email, reservedAt, cancelTokenHash }` or null (step 4), `archivedAt` + `archivedReason` (`'gifted'`, or null = active), `position` (owner's order, smallest first: a new wish gets -(creation time in ms) so it lands first, reordering sets 0, 1, 2...; older items got it from a start-up migration), timestamps |
 | `images` | `ownerId`, `contentType` (`image/webp`), `data` (bytes), `size`, `width`, `height`, timestamps. Never modified: a new photo is a new document. |
 | `reservationrequests` | Pending (unconfirmed) reservations: `tokenHash`, `itemId`, `wishlistId`, `email`, `expiresAt` (24 h, removed automatically) |
 | `reservationquotas` | `wishlistId` + `email` (unique) → `count` of confirmed reservations (max 3), taken atomically |

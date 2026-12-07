@@ -1,6 +1,6 @@
 import { DEFAULT_THEME, type ThemeId } from '../config/themes.js'
 import { AppError } from '../errors/AppError.js'
-import { Item, type ItemDoc } from '../models/item.js'
+import { Item, type ItemDoc, LIST_ORDER } from '../models/item.js'
 import { User } from '../models/user.js'
 import { Wishlist } from '../models/wishlist.js'
 import { type ItemDto, toItemDto } from './itemService.js'
@@ -37,7 +37,7 @@ export const getSharedWishlist = async (slug: string): Promise<SharedWishlistDto
 
   const [owner, items] = await Promise.all([
     User.findById(wishlist.ownerId).select('nickname theme').lean(),
-    Item.find({ wishlistId: wishlist._id, archivedAt: null }).sort({ createdAt: -1, _id: -1 }).lean<ItemDoc[]>(),
+    Item.find({ wishlistId: wishlist._id, archivedAt: null }).sort(LIST_ORDER).lean<ItemDoc[]>(),
   ])
   // Account deleted in between
   if (!owner) {

@@ -1,10 +1,10 @@
 import type { Types } from 'mongoose'
 import { ITEMS_PER_WISHLIST } from '../config/limits.js'
 import { AppError } from '../errors/AppError.js'
-import { Item, type ItemDoc } from '../models/item.js'
+import { Item, type ItemDoc, LIST_ORDER } from '../models/item.js'
 import { Wishlist } from '../models/wishlist.js'
 import type { WishPart } from '../mail/templates/themedLayout.js'
-import type { CreateItemInput, DeleteItemInput, UpdateItemInput } from '../validation/itemSchemas.js'
+import type { CreateItemInput, DeleteItemInput, ReorderItemsInput, UpdateItemInput } from '../validation/itemSchemas.js'
 import { deleteImage, type ImageSource, saveImage, type SavedImage } from './imageService.js'
 import {
   deleteRequestsForItem,
@@ -82,8 +82,28 @@ const pickImageSource = (file: Buffer | undefined, imageUrl: string | null | und
 
 export const listMyItems = async (ownerId: string) => {
   const wishlist = await getMyWishlistDoc(ownerId)
-  const items = await Item.find({ wishlistId: wishlist._id, archivedAt: null }).sort({ createdAt: -1, _id: -1 }).lean<ItemDoc[]>()
+  const items = await Item.find({ wishlistId: wishlist._id, archivedAt: null }).sort(LIST_ORDER).lean<ItemDoc[]>()
   return { items: items.map(toItemDto), limit: ITEMS_PER_WISHLIST }
+}
+
+/**
+ * Drag-and-drop: `ids` is the owner's whole list (active wishes) in the new order. It must hold exactly the
+ * wishes the list has now; if a wish was added or removed meanwhile (another tab), nothing changes (409).
+ */
+export const reorderItems = async (ownerId: string, { ids }: ReorderItemsInput) => {
+  const wishlist = await getMyWishlistDoc(ownerId)
+  const current = await Item.find({ wishlistId: wishlist._id, archivedAt: null }).select('_id').lean()
+  const known = new Set(current.map(item => item._id.toString()))
+  if (ids.length !== known.size || new Set(ids).size !== ids.length || !ids.every(id => known.has(id))) {
+    throw new AppError(409, 'Your list has changed meanwhile. Reload the page and try again')
+  }
+  await Item.bulkWrite(ids.map((id, index) => ({
+    updateOne: {
+      filter: { _id: id, wishlistId: wishlist._id, archivedAt: null },
+      update: { $set: { position: index } },
+    },
+  })))
+  return listMyItems(ownerId)
 }
 
 export const createItem = async (ownerId: string, input: CreateItemInput, file?: Buffer): Promise<ItemDto> => {

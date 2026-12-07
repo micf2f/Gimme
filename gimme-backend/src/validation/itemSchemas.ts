@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { CURRENCIES, ITEM_NOTE_MAX, ITEM_TITLE_MAX, PRICE_AMOUNT_MAX, URL_MAX } from '../config/limits.js'
+import { CURRENCIES, ITEM_NOTE_MAX, ITEMS_PER_WISHLIST, ITEM_TITLE_MAX, PRICE_AMOUNT_MAX, URL_MAX } from '../config/limits.js'
 
 const title = z.string()
   .trim()
@@ -74,3 +74,11 @@ export const deleteItemSchema = z.object({
 export type CreateItemInput = z.infer<typeof createItemSchema>
 export type UpdateItemInput = z.infer<typeof updateItemSchema>
 export type DeleteItemInput = z.infer<typeof deleteItemSchema>
+
+// PUT /wishlist/me/items/order: the whole list of active wish ids in the new order
+export const reorderItemsSchema = z.object({
+  ids: z.array(z.string().regex(/^[a-f\d]{24}$/i, 'Invalid wish id'), 'ids must be a list of wish ids')
+    .max(ITEMS_PER_WISHLIST, `A wishlist can have at most ${ITEMS_PER_WISHLIST} items`),
+})
+
+export type ReorderItemsInput = z.infer<typeof reorderItemsSchema>

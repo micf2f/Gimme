@@ -64,7 +64,7 @@ Requests go `routes/` → `controllers/` → `services/` → `models/`. Request 
 
 ### Routes (`/wishlist`)
 - `GET /wishlist/me` (requireUser) → `{ id, title, shareSlug }` of the user's wishlist (created on the fly if missing, `wishlistService.getMyWishlistDoc`).
-- `GET/POST /wishlist/me/items`, `PATCH/DELETE /wishlist/me/items/:itemId` (requireUser; DELETE takes optional `{ reason }`). List is newest first. Create/edit bodies go through `itemBody(schema)` (`src/middleware/itemBody.ts`), not `validateBody`: JSON, or multipart with a `data` JSON string part + optional `image` file part (multer, memory, 5 MB). Only one of file / `imageUrl` / `removeImage` per request.
+- `GET/POST /wishlist/me/items`, `PATCH/DELETE /wishlist/me/items/:itemId` (requireUser; DELETE takes optional `{ reason }`). Lists (owner + guest) sort by `LIST_ORDER` = `position` asc (models/item.ts): a new wish gets `-Date.now()` → always first; `PUT /wishlist/me/items/order` `{ ids }` (must be exactly the active list, else 409) sets 0..n-1 via bulkWrite. `config/migrations.ts` `backfillItemPositions` runs on start (items without position → -createdAt). Create/edit bodies go through `itemBody(schema)` (`src/middleware/itemBody.ts`), not `validateBody`: JSON, or multipart with a `data` JSON string part + optional `image` file part (multer, memory, 5 MB). Only one of file / `imageUrl` / `removeImage` per request.
 - `GET /images/:id` (public) — serves the stored WebP with `Cache-Control: immutable`.
 
 ### Routes (`/share`)

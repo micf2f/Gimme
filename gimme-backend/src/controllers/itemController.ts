@@ -20,6 +20,11 @@ export const updateItem = async (req: Request, res: Response) => {
   res.status(200).json({ data: item })
 }
 
+export const reorderItems = async (req: Request, res: Response) => {
+  const result = await itemService.reorderItems(currentUserId(req), req.body)
+  res.status(200).json({ data: result })
+}
+
 export const deleteItem = async (req: Request, res: Response) => {
   await itemService.deleteItem(currentUserId(req), itemId(req), req.body)
   res.status(204).end()
