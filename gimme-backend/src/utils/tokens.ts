@@ -33,8 +33,9 @@ export const verifyAccessToken = (token: string): string | null => {
 
 export const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000
 export const EMAIL_VERIFY_TTL_MS = 24 * 60 * 60 * 1000
-/** A new "confirm your email" email at most once a minute */
-export const EMAIL_VERIFY_RESEND_MS = 60 * 1000
+/** Link emails ("confirm your email", password reset) per account per 24 hours: the first one + 2 resends */
+export const LINK_EMAILS_PER_DAY = 3
+export const LINK_EMAIL_WINDOW_MS = 24 * 60 * 60 * 1000
 
 /** Refresh / reset tokens are random strings; only their sha256 hash is stored in the DB. */
 export const generateOpaqueToken = () => crypto.randomBytes(48).toString('base64url')

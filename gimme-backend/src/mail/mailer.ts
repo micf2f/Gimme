@@ -19,6 +19,19 @@ const consoleMailer: Mailer = {
   },
 }
 
+const PLACEHOLDER_FROM = 'no-reply@gimme.local'
+
+/**
+ * Sender: always the app's name (MAIL_FROM_NAME, "Gimme"), never the mailbox owner's own name.
+ * Address: the one in MAIL_FROM ("Name <a@b>" or just "a@b"); while MAIL_FROM is still the placeholder, the
+ * SMTP login (Gmail only sends from the account's own address or its verified aliases).
+ */
+const senderAddress = () => {
+  const address = (/<([^>]+)>/.exec(env.MAIL_FROM)?.[1] ?? env.MAIL_FROM).trim()
+  if (address === PLACEHOLDER_FROM && env.SMTP_USER?.includes('@')) return env.SMTP_USER
+  return address
+}
+
 const createSmtpMailer = (host: string): Mailer => {
   const transport = nodemailer.createTransport({
     host,
@@ -35,7 +48,7 @@ const createSmtpMailer = (host: string): Mailer => {
   return {
     send: async ({ inlineImages, ...message }) => {
       await transport.sendMail({
-        from: env.MAIL_FROM,
+        from: { name: env.MAIL_FROM_NAME, address: senderAddress() },
         ...message,
         attachments: inlineImages?.map(image => ({ ...image, contentDisposition: 'inline' as const })),
       })

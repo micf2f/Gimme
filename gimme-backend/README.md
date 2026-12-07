@@ -51,7 +51,8 @@ Validated on startup. The server exits with a list of problems if any are missin
 | `JWT_ACCESS_SECRET` | yes | ≥ 32 chars |
 | `JWT_REFRESH_SECRET` | yes | ≥ 32 chars |
 | `NODE_ENV` | no (`development`) | `production` makes cookies `Secure` (HTTPS only) |
-| `MAIL_FROM` | no | Sender, e.g. `Gimme <no-reply@gimme.app>` |
+| `MAIL_FROM` | no | Sender address, e.g. `no-reply@gimme.app` (a name in it is ignored). With Gmail use the account's own address or a verified alias; left as the placeholder, `SMTP_USER` is used |
+| `MAIL_FROM_NAME` | no | Sender name shown in inboxes, default `Gimme` |
 | `SMTP_HOST` | no | If empty, emails are **printed to the server console**. Handy in dev for copying reset links. |
 | `SMTP_PORT` | no (587) | 465 = implicit TLS |
 | `SMTP_USER`, `SMTP_PASS` | no | SMTP credentials |
@@ -129,6 +130,8 @@ type User = {
   theme: ThemeId | null  // the wishlist's look, also shown to guests; null = never picked
   emailVerified: boolean       // confirmed through the link sent when notifications were first turned on
   notifyReservations: boolean  // the notifications switch; true + emailVerified false = waiting for the link
+  newLinkAvailableAt: string | null  // while waiting: the daily confirm-email limit is used up until then (ISO)
+  newLinksLeft: number               // while waiting: confirm emails that can still be sent today (show next to "Send again")
 }
 
 type ThemeId = 'pink' | 'mono' | 'strict' | 'neon' | 'funny' | 'forest' | 'sky' | 'burgundy' | 'cat'
@@ -287,7 +290,7 @@ When on, the owner gets an email (in their wishlist's theme, with a card of the 
 ```
 
 - Email already confirmed (`emailVerified: true`): on / off is instant.
-- Email not confirmed yet and `enabled: true`: the switch is saved as on and a **"confirm your email"** email goes out (link `${CLIENT_URL}/verify-email?token=...`, valid 24 h, only the newest link works). Nothing is sent to the owner until the link is opened. Show "check your inbox" while `notifyReservations && !emailVerified`; sending `enabled: true` again resends the link (at most once a minute).
+- Email not confirmed yet and `enabled: true`: the switch is saved as on and a **"confirm your email"** email goes out (link `${CLIENT_URL}/verify-email?token=...`, valid 24 h, only the newest link works). Nothing is sent to the owner until the link is opened. Show "check your inbox" while `notifyReservations && !emailVerified`; sending `enabled: true` again resends the link. Limit: the first email + **2 resends per 24 h** per account; then `newLinkAvailableAt` (in `User`) says when the next one can go out: show it instead of a resend button.
 
 | Status | Body |
 |---|---|
@@ -295,7 +298,7 @@ When on, the owner gets an email (in their wishlist's theme, with a card of the 
 | 400 | Validation failed (`enabled` must be a boolean) |
 | 401 | `"Not authenticated"` |
 | 404 | `"User not found"` |
-| 429 | `"We’ve just sent you a link. Please wait a minute before asking for a new one"` (the switch is still saved as on) |
+| 429 | `"You’ve asked for new links too many times today. Check your spam folder, or try again tomorrow"` (the switch is still saved as on) |
 
 ### `POST /user/email/verify` — confirm the email
 
@@ -355,6 +358,7 @@ type Item = {
   id: string
   title: string
   url: string | null          // link to the shop page
+  altUrl: string | null       // "Alternative link": added while the wish was reserved (show it under `url`)
   imagePath: string | null    // e.g. "/images/66f1…" → <img src={API_URL + imagePath}>; null → show the theme placeholder
   imageAspect: number | null  // photo height / width (1.25 = portrait). Reserve the space before the photo loads; null without a photo
   price: { amount: number, currency: string } | null
@@ -371,6 +375,7 @@ type Item = {
 |---|---|
 | `title` | Required, **1–100** chars. Trimmed, repeated spaces collapse to one. |
 | `url` | Optional, `http://` or `https://` only, max 2048. `""` or `null` = no link. |
+| `altUrl` | Same rules as `url`. Meant for reserved wishes whose `url` is locked; stays (editable) once the reservation ends. |
 | `price` | Optional `{ amount, currency }`, both required together, or `null` for no price. `amount` is a **whole number of minor units** (cents): 12.99 USD → `1299`, 500 JPY → `500` (JPY has no cents; use `Intl.NumberFormat(…, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits` to know how many digits a currency has). 0 to 100 000 000. `currency` is any ISO 4217 code (`USD`, `EUR`, `UAH`…), case-insensitive. |
 | `note` | Optional, max **500** chars. `""` or `null` = no note. |
 | photo | Optional. One of the three ways below. Max **5 MB** original. JPG, PNG, WebP, GIF (first frame), AVIF. Stored shrunk to fit 1200×1200 as WebP, keeping its proportions (returned as `imageAspect`). |
@@ -428,7 +433,14 @@ JSON or multipart (see above).
 
 ### `PATCH /wishlist/me/items/:itemId` 🔒 — edit
 
-Send only what changes. `null` (or `""`) clears `url`, `price`, `note`. `title` can't be cleared. Photo: send a new file or `imageUrl` to **replace** it, or `"removeImage": true` to remove it. **Reserved items can't be edited** (409).
+Send only what changes. `null` (or `""`) clears `url`, `altUrl`, `price`, `note`. `title` can't be cleared. Photo: send a new file or `imageUrl` to **replace** it, or `"removeImage": true` to remove it.
+
+**Reserved wishes** (`isReserved`): the guest may already be buying it, so
+- `title` can't change (sending the same value is fine),
+- `url` can't change once it's set; an empty `url` can be filled in **once**, then it's locked too,
+- everything else can change, including `altUrl` ("Alternative link") for a new shop link.
+
+After a save that changed something on a reserved wish, the guest who reserved it gets a **"wish updated"** email: the new card with the changed parts marked "Updated" (or "… removed"). The owner never learns who that is. Once the reservation ends (cancelled), every field is editable again and `altUrl` stays.
 
 ```json
 { "price": null, "removeImage": true }
@@ -440,19 +452,29 @@ Send only what changes. `null` (or `""`) clears `url`, `price`, `note`. `title` 
 | 400 | Validation failed / photo error |
 | 401 | `"Not authenticated"` |
 | 404 | `"Item not found"` (also for someone else's item or a malformed id) |
-| 409 | `"This item is reserved by a guest and can't be changed"` |
+| 409 | `"The name of a reserved wish can’t be changed"`, `"The link of a reserved wish can’t be changed. Add an alternative link instead"`, or `"A guest has just reserved this wish. Reload the page and try again"` (it got reserved while you were changing its name / link) |
 | 413 | Photo over 5 MB |
 
 ### `DELETE /wishlist/me/items/:itemId` 🔒
 
-Deletes the item and its photo.
+A free wish: no body, it's deleted with its photo. A **reserved** wish needs a reason (JSON body):
+
+```json
+{ "reason": "gifted" }
+```
+
+- `"gifted"`: the wish moves to the **archive** (an archive screen comes later): it leaves the owner's and guests' lists and stops counting towards the 30. No email; the guest's cancel link then answers "already gifted". Also allowed for a free wish.
+- `"changed_mind"`: the wish and its photo are deleted, and the guest gets a **"wish removed"** email with its card.
+
+Either way the guest's reservation slot in this list (max 3) comes back.
 
 | Status | Body |
 |---|---|
 | **204** | no body |
+| 400 | Validation failed (unknown `reason`) |
 | 401 | `"Not authenticated"` |
-| 404 | `"Item not found"` |
-| 409 | `"This item is reserved by a guest and can't be deleted"` |
+| 404 | `"Item not found"` (also an archived one) |
+| 409 | `"This wish is reserved by a guest. Choose why you’re removing it"` (no `reason` for a reserved wish) |
 
 ### `GET /share/:slug` — guest view
 
@@ -508,8 +530,9 @@ Public. If the guest is logged in as the list's owner, it's refused.
 ```
 
 ```ts
-type ReservationResult = { itemTitle: string, ownerNickname: string, shareSlug: string, theme: ThemeId }
+type ReservationResult = { itemTitle: string, ownerNickname: string, shareSlug: string, theme: ThemeId, gifted: boolean }
 // theme = the wishlist owner's theme: the confirm / cancel pages are shown in it
+// gifted = (cancel/info only) the owner already got this gift: show "already gifted" instead of the cancel button
 ```
 
 | Status | Body |
@@ -527,7 +550,7 @@ Same body as cancel. Changes nothing: lets the cancel page show the wish, in its
 
 | Status | Body |
 |---|---|
-| **200** | `{ "data": ReservationResult }` |
+| **200** | `{ "data": ReservationResult }`; `gifted: true` = the owner marked it as gifted, nothing to cancel |
 | 400 | `"This reservation was already cancelled"` (or a wrong link) |
 
 ### `POST /reservations/cancel`
@@ -540,6 +563,7 @@ Same body as cancel. Changes nothing: lets the cancel page show the wish, in its
 |---|---|
 | **200** | `{ "data": ReservationResult }`, the wish is free again |
 | 400 | `"This reservation was already cancelled"` (or a wrong link) |
+| 409 | `"This wish has already been gifted, so there’s nothing to cancel"` |
 
 ### `GET /images/:id`
 
@@ -565,7 +589,7 @@ Public (guests will see photos too). Returns `image/webp` with `Cache-Control: i
 |---|---|
 | `users` | `email` (unique), `nickname`, `passwordHash` (hidden from queries by default), `theme` (theme id or null), `emailVerifiedAt` (date or null), `notifyReservations` (boolean), timestamps |
 | `wishlists` | `ownerId` → user, `title` ("My wishlist"), `shareSlug` (random 12-char id for the share link), `itemCount` (for the 30-item limit), timestamps. One is created on sign-up. |
-| `items` | `wishlistId`, `ownerId`, `title`, `url`, `imageId` → images, `imageAspect`, `price` `{ amount, currency }`, `note`, `reservation` `{ email, reservedAt, cancelTokenHash }` or null (step 4), timestamps |
+| `items` | `wishlistId`, `ownerId`, `title`, `url`, `altUrl`, `imageId` → images, `imageAspect`, `price` `{ amount, currency }`, `note`, `reservation` `{ email, reservedAt, cancelTokenHash }` or null (step 4), `archivedAt` + `archivedReason` (`'gifted'`, or null = active), timestamps |
 | `images` | `ownerId`, `contentType` (`image/webp`), `data` (bytes), `size`, `width`, `height`, timestamps. Never modified: a new photo is a new document. |
 | `reservationrequests` | Pending (unconfirmed) reservations: `tokenHash`, `itemId`, `wishlistId`, `email`, `expiresAt` (24 h, removed automatically) |
 | `reservationquotas` | `wishlistId` + `email` (unique) → `count` of confirmed reservations (max 3), taken atomically |
@@ -576,7 +600,7 @@ Public (guests will see photos too). Returns `image/webp` with `Cache-Control: i
 1. ✅ **Accounts:** register, login, sessions, password reset, nickname, delete account, auto-created wishlist
 2. ✅ **Items:** owner adds, edits and deletes items, with an optional photo (file, pasted screenshot or link). **Limit: 30 items per wishlist.**
 3. ✅ **Sharing:** public read-only `GET /share/:slug` (guests access a wishlist **only** by link), in the owner's theme (saved on the account).
-4. ✅ **Reservations (no guest accounts):** guest enters their email → gets a "confirm reservation" email (the item stays free until then; first confirm wins) → after confirming, a second email with a cancel link. **Limit: 3 reservations per email per wishlist.** Owner sees "reserved" but not by whom, and can't edit or delete a reserved item.
+4. ✅ **Reservations (no guest accounts):** guest enters their email → gets a "confirm reservation" email (the item stays free until then; first confirm wins) → after confirming, a second email with a cancel link. **Limit: 3 reservations per email per wishlist.** Owner sees "reserved" but not by whom. A reserved wish keeps its name and link (an "alternative link" can be added) and the guest is emailed about changes; removing it asks "gifted" (→ archive) or "changed my mind" (→ deleted, guest emailed).
 5. **Drag and drop:** the owner orders wishes by hand
 6. **Translations:** English, Russian, Ukrainian, Spanish
 7. **Tests:** automated API tests

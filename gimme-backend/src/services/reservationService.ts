@@ -4,7 +4,14 @@ import { RESERVATION_CONFIRM_TTL_MS, RESERVATIONS_PER_EMAIL } from '../config/li
 import { AppError } from '../errors/AppError.js'
 import { mailer, type MailMessage } from '../mail/mailer.js'
 import { reservationCancelledOwnerEmail, wishReservedOwnerEmail } from '../mail/templates/ownerNotifications.js'
-import { confirmReservationEmail, reservedEmail, wishlistDeletedEmail } from '../mail/templates/reservation.js'
+import {
+  confirmReservationEmail,
+  reservedEmail,
+  wishlistDeletedEmail,
+  wishRemovedEmail,
+  wishUpdatedEmail,
+} from '../mail/templates/reservation.js'
+import type { WishPart } from '../mail/templates/themedLayout.js'
 import { DEFAULT_THEME, type ThemeId } from '../config/themes.js'
 import { Item, type ItemDoc } from '../models/item.js'
 import { ReservationQuota } from '../models/reservationQuota.js'
@@ -31,10 +38,14 @@ export type ReservationResult = {
   shareSlug: string
   /** The wishlist's theme: the confirm / cancel pages look like the list (and the email) */
   theme: ThemeId
+  /** Cancel link only: the owner already got this gift (the wish is in their archive), nothing to cancel */
+  gifted: boolean
 }
 
 const ownListError = () => new AppError(403, 'You can’t reserve wishes from your own list')
 const takenError = () => new AppError(409, 'Someone has already reserved this wish')
+const goneError = () => new AppError(404, 'This wish is no longer on the list')
+const giftedError = () => new AppError(409, 'This wish has already been gifted, so there’s nothing to cancel')
 
 const wishlistLink = (slug: string) => `${env.CLIENT_URL}/share/${slug}`
 
@@ -46,8 +57,10 @@ type WishEmail = {
 }
 
 /** What the themed emails show about a wish (same info as its card on the wishlist) */
+type EmailItem = Pick<ItemDoc, 'title' | 'imageId' | 'price' | 'url' | 'note'> & Partial<Pick<ItemDoc, 'altUrl'>>
+
 const wishForEmail = (
-  item: Pick<ItemDoc, 'title' | 'price' | 'url' | 'note'>,
+  item: Omit<EmailItem, 'imageId'>,
   owner: { nickname: string, theme?: ThemeId | null },
   hasPhoto: boolean,
 ) => ({
@@ -58,12 +71,13 @@ const wishForEmail = (
   imageUrl: hasPhoto ? `cid:${PHOTO_CID}` : null,
   price: item.price ? formatPrice(item.price) : null,
   url: item.url ?? null,
+  altUrl: item.altUrl ?? null,
   note: item.note ?? null,
 })
 
 /** The wish for an email, with its photo attached (or the theme symbol if the photo can't be read) */
 const loadWishEmail = async (
-  item: Pick<ItemDoc, 'title' | 'imageId' | 'price' | 'url' | 'note'>,
+  item: EmailItem,
   owner: { nickname: string, theme?: ThemeId | null },
 ): Promise<WishEmail> => {
   const photo = await getEmailPhoto(item.imageId)
@@ -89,7 +103,7 @@ const sendLater = (build: () => Promise<MailMessage | null> | MailMessage | null
  * confirmed their email. Never says who. Not awaited.
  */
 const notifyOwner = (
-  item: Pick<ItemDoc, 'title' | 'imageId' | 'price' | 'url' | 'note' | 'wishlistId'>,
+  item: EmailItem & Pick<ItemDoc, 'wishlistId'>,
   kind: 'reserved' | 'cancelled',
 ) => {
   sendLater(async () => {
@@ -132,9 +146,9 @@ const releaseQuota = async (wishlistId: Types.ObjectId, email: string) => {
 /** Step 1. Always the same answer for a free wish, so it can't be used to probe emails. */
 export const requestReservation = async (slug: string, itemId: string, email: string, viewerId?: string) => {
   const wishlist = await findWishlistBySlug(slug)
-  const item = await Item.findOne({ _id: itemId, wishlistId: wishlist._id }).lean()
+  const item = await Item.findOne({ _id: itemId, wishlistId: wishlist._id, archivedAt: null }).lean()
   if (!item) {
-    throw new AppError(404, 'This wish is no longer on the list')
+    throw goneError()
   }
   // The owner looking at their own share link while logged in. (Their email is checked on confirm,
   // so this answer never tells a stranger whose email it is.)
@@ -182,17 +196,18 @@ export const confirmReservation = async (token: string): Promise<ReservationResu
     throw new AppError(400, 'This link has expired or was already used')
   }
 
-  const item = await Item.findById(request.itemId).lean()
+  const item = await Item.findOne({ _id: request.itemId, archivedAt: null }).lean()
   const wishlist = item && await Wishlist.findById(item.wishlistId).lean()
   const owner = wishlist && await User.findById(wishlist.ownerId).select('email nickname theme').lean()
   if (!item || !wishlist || !owner) {
-    throw new AppError(404, 'This wish is no longer on the list')
+    throw goneError()
   }
   const result: ReservationResult = {
     itemTitle: item.title,
     ownerNickname: owner.nickname,
     shareSlug: wishlist.shareSlug,
     theme: owner.theme ?? DEFAULT_THEME,
+    gifted: false,
   }
 
   if (owner.email === request.email) {
@@ -210,7 +225,7 @@ export const confirmReservation = async (token: string): Promise<ReservationResu
   const cancelToken = generateOpaqueToken()
   // reservation: null in the filter: if two guests confirm at once, only one update matches
   const reserved = await Item.findOneAndUpdate(
-    { _id: item._id, reservation: null },
+    { _id: item._id, reservation: null, archivedAt: null },
     { $set: { reservation: { email: request.email, reservedAt: new Date(), cancelTokenHash: hashToken(cancelToken) } } },
     { returnDocument: 'after' },
   ).lean()
@@ -236,14 +251,18 @@ export const confirmReservation = async (token: string): Promise<ReservationResu
   return result
 }
 
-/** Step 3. The cancel link never expires; it works once. */
+/** Step 3. The cancel link never expires; it works once. A gifted (archived) wish can't be cancelled. */
 export const cancelReservation = async (token: string): Promise<ReservationResult> => {
+  const tokenHash = hashToken(token)
   const item = await Item.findOneAndUpdate(
-    { 'reservation.cancelTokenHash': hashToken(token) },
+    { 'reservation.cancelTokenHash': tokenHash, 'archivedAt': null },
     { $set: { reservation: null } },
     { returnDocument: 'before' },
   ).lean()
   if (!item?.reservation) {
+    if (await Item.exists({ 'reservation.cancelTokenHash': tokenHash, 'archivedReason': 'gifted' })) {
+      throw giftedError()
+    }
     throw new AppError(400, 'This reservation was already cancelled')
   }
   await releaseQuota(item.wishlistId, item.reservation.email)
@@ -253,7 +272,9 @@ export const cancelReservation = async (token: string): Promise<ReservationResul
 }
 
 /** What the result pages show about a wish's list */
-const describeItem = async (item: Pick<ItemDoc, 'title' | 'wishlistId'>): Promise<ReservationResult> => {
+const describeItem = async (
+  item: Pick<ItemDoc, 'title' | 'wishlistId'> & Partial<Pick<ItemDoc, 'archivedReason'>>,
+): Promise<ReservationResult> => {
   const wishlist = await Wishlist.findById(item.wishlistId).select('shareSlug ownerId').lean()
   const owner = wishlist && await User.findById(wishlist.ownerId).select('nickname theme').lean()
   return {
@@ -261,6 +282,7 @@ const describeItem = async (item: Pick<ItemDoc, 'title' | 'wishlistId'>): Promis
     ownerNickname: owner?.nickname ?? '',
     shareSlug: wishlist?.shareSlug ?? '',
     theme: owner?.theme ?? DEFAULT_THEME,
+    gifted: item.archivedReason === 'gifted',
   }
 }
 
@@ -269,7 +291,8 @@ const describeItem = async (item: Pick<ItemDoc, 'title' | 'wishlistId'>): Promis
  * guest clicks. Changes nothing, so a mail scanner reaching it is harmless.
  */
 export const describeCancelLink = async (token: string): Promise<ReservationResult> => {
-  const item = await Item.findOne({ 'reservation.cancelTokenHash': hashToken(token) }).select('title wishlistId').lean()
+  const item = await Item.findOne({ 'reservation.cancelTokenHash': hashToken(token) })
+    .select('title wishlistId archivedReason').lean()
   if (!item) {
     throw new AppError(400, 'This reservation was already cancelled')
   }
@@ -288,7 +311,8 @@ export const deleteRequestsForItem = async (itemId: Types.ObjectId | string) => 
  */
 export const clearReservationsForOwner = async (ownerId: Types.ObjectId, ownerNickname: string) => {
   const wishlistIds = (await Wishlist.find({ ownerId }).select('_id').lean()).map(w => w._id)
-  const reserved = await Item.find({ ownerId, reservation: { $ne: null } }).select('title reservation').lean()
+  // Gifted (archived) wishes are done: nothing to tell their guests
+  const reserved = await Item.find({ ownerId, reservation: { $ne: null }, archivedAt: null }).select('title reservation').lean()
 
   const titlesByEmail = new Map<string, string[]>()
   for (const item of reserved) {
@@ -303,5 +327,51 @@ export const clearReservationsForOwner = async (ownerId: Types.ObjectId, ownerNi
     for (const [email, titles] of titlesByEmail) {
       sendLater(() => ({ to: email, ...wishlistDeletedEmail({ ownerNickname, titles }) }), 'wishlist deleted')
     }
+  }
+}
+
+/** The guest's slot in this wishlist comes back when the owner removes or archives a reserved wish */
+export const releaseReservation = async (item: Pick<ItemDoc, 'wishlistId' | 'reservation'>) => {
+  if (item.reservation) {
+    await releaseQuota(item.wishlistId, item.reservation.email)
+  }
+}
+
+const listLinkFor = async (wishlistId: Types.ObjectId) => {
+  const wishlist = await Wishlist.findById(wishlistId).select('shareSlug ownerId').lean()
+  const owner = wishlist && await User.findById(wishlist.ownerId).select('nickname theme').lean()
+  return wishlist && owner ? { link: wishlistLink(wishlist.shareSlug), owner } : null
+}
+
+/**
+ * The owner edited a reserved wish: its guest gets the new card with the changed parts marked.
+ * `item` is the wish after the edit. Not awaited.
+ */
+export const notifyGuestWishUpdated = (item: EmailItem & Pick<ItemDoc, 'wishlistId' | 'reservation'>, changed: WishPart[]) => {
+  const email = item.reservation?.email
+  if (!email || changed.length === 0) return
+  sendLater(async () => {
+    const list = await listLinkFor(item.wishlistId)
+    if (!list) return null
+    const { wish, inlineImages } = await loadWishEmail(item, list.owner)
+    return { to: email, ...wishUpdatedEmail({ ...wish, changedParts: changed, wishlistLink: list.link }), inlineImages }
+  }, 'wish updated')
+}
+
+/**
+ * The owner removed a reserved wish ("changed my mind"). Reads the photo NOW (call it before the photo is
+ * deleted) and returns a function that sends the email. Never throws: a failed email mustn't undo a delete.
+ */
+export const prepareGuestWishRemoved = async (item: EmailItem & Pick<ItemDoc, 'wishlistId' | 'reservation'>) => {
+  const email = item.reservation?.email
+  try {
+    const list = email ? await listLinkFor(item.wishlistId) : null
+    if (!email || !list) return () => {}
+    const { wish, inlineImages } = await loadWishEmail(item, list.owner)
+    const message = { to: email, ...wishRemovedEmail({ ...wish, wishlistLink: list.link }), inlineImages }
+    return () => sendLater(() => message, 'wish removed')
+  } catch (error) {
+    console.error('Failed to prepare the "wish removed" email:', error)
+    return () => {}
   }
 }

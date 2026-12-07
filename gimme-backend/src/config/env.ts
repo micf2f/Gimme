@@ -14,6 +14,8 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(32),
   // Mail: without SMTP_HOST, emails are printed to the console (dev mode)
   MAIL_FROM: z.string().default('Gimme <no-reply@gimme.local>'),
+  // Every email is sent under this name, whatever name MAIL_FROM has (only its address is used)
+  MAIL_FROM_NAME: z.string().trim().min(1).default('Gimme'),
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_USER: z.string().optional(),

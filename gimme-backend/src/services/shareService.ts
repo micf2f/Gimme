@@ -37,7 +37,7 @@ export const getSharedWishlist = async (slug: string): Promise<SharedWishlistDto
 
   const [owner, items] = await Promise.all([
     User.findById(wishlist.ownerId).select('nickname theme').lean(),
-    Item.find({ wishlistId: wishlist._id }).sort({ createdAt: -1, _id: -1 }).lean<ItemDoc[]>(),
+    Item.find({ wishlistId: wishlist._id, archivedAt: null }).sort({ createdAt: -1, _id: -1 }).lean<ItemDoc[]>(),
   ])
   // Account deleted in between
   if (!owner) {

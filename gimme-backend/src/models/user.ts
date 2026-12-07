@@ -41,6 +41,9 @@ const userSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
+  // When "confirm your email" / password reset emails went out (LINK_EMAILS_PER_DAY per 24 h each)
+  emailVerifySends: [{ type: Date }],
+  passwordResetSends: [{ type: Date }],
 }, { timestamps: true })
 
 export type UserDoc = InferSchemaType<typeof userSchema> & { _id: mongoose.Types.ObjectId }

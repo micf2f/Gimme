@@ -36,6 +36,12 @@ type EmailTheme = {
 
 const body = `'Onest', 'Segoe UI', Helvetica, Arial, sans-serif`
 
+/**
+ * A background that mail apps leave alone in dark mode: the colour plus the same colour as a gradient image.
+ * Gmail's apps re-colour background-color in dark mode but never touch background-image.
+ */
+const bg = (color: string) => `background-color:${color};background-image:linear-gradient(${color},${color});`
+
 const emailThemes: Record<ThemeId, EmailTheme> = {
   pink: {
     page: '#fff0f5',
@@ -186,6 +192,8 @@ const ds = (t: EmailTheme, px: number) => Math.round(px * (t.displayScale ?? 1))
 
 export const emailTheme = (id: ThemeId | null | undefined): EmailTheme => emailThemes[id ?? DEFAULT_THEME] ?? emailThemes[DEFAULT_THEME]
 
+export type WishPart = 'photo' | 'price' | 'url' | 'altUrl' | 'note'
+
 export type WishCardInput = {
   title: string
   ownerNickname: string
@@ -194,7 +202,11 @@ export type WishCardInput = {
   /** Already formatted, e.g. "~850 UAH" */
   price: string | null
   url: string | null
+  /** Second link the owner added after the wish was reserved; shown under the main one */
+  altUrl?: string | null
   note: string | null
+  /** Parts marked "Updated" (the guest's "wish was updated" email); a removed part says so */
+  changed?: ReadonlySet<WishPart>
   /** Replaces "from X’s wishlist" under the name (owner emails say "from your wishlist") */
   fromLabel?: string
 }
@@ -212,30 +224,56 @@ const hostname = (url: string) => {
 /** Long notes are cut: the whole note is one click away on the wishlist */
 export const shortNote = (note: string) => note.length > NOTE_MAX ? `${note.slice(0, NOTE_MAX).trimEnd()}…` : note
 
-/** The wish as a card: photo (or the theme symbol), name, "from …'s wishlist", price, shop link, note */
+/** Small accent tag next to a changed part */
+const updatedTag = (t: EmailTheme, label = 'Updated', inline = true) =>
+  `<span style="display:inline-block;vertical-align:middle;${inline ? 'margin-left:6px;' : ''}padding:2px 8px;font-family:${body};font-size:11px;font-weight:700;line-height:1.4;letter-spacing:0.03em;text-transform:uppercase;color:${t.onAccent};${bg(t.accent)}border-radius:${Math.min(t.buttonRadius, 8)}px;">${label}</span>`
+
+/** "Price removed" & co.: a part the owner took away, in the changed-wish email */
+const removedLine = (t: EmailTheme, label: string) =>
+  `<div style="font-family:${body};font-size:14px;color:${t.muted};padding-top:8px;text-decoration:line-through;">${label}</div>`
+
+const linkLine = (t: EmailTheme, label: string, url: string, tag: string) =>
+  `<div style="font-family:${body};font-size:14px;padding-top:6px;"><a href="${escapeHtml(url)}" target="_blank" style="color:${t.accent};text-decoration:underline;font-weight:600;">${label}&nbsp;&#8599;</a> <span style="color:${t.muted};">&middot; ${escapeHtml(hostname(url))}</span>${tag}</div>`
+
+/** The wish as a card: photo (or the theme symbol), name, "from …'s wishlist", price, shop links, note */
 export function themedWishCard(t: EmailTheme, wish: WishCardInput): string {
   const title = escapeHtml(wish.title)
+  const changed = wish.changed ?? new Set<WishPart>()
+  const tag = (part: WishPart) => changed.has(part) ? updatedTag(t) : ''
+
   const photo = wish.imageUrl
     ? `<img src="${escapeHtml(wish.imageUrl)}" alt="${title}" width="220" style="display:block;width:220px;max-width:100%;height:auto;margin:0 auto;border-radius:${Math.min(t.radius, 12)}px;border:0;">`
-    : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" width="120" height="120" style="background:${t.soft};border-radius:${Math.min(t.radius, 12)}px;"><tr><td align="center" valign="middle" style="font-size:44px;line-height:1;color:${t.accent};">${t.symbol}</td></tr></table>`
+    : `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" width="120" height="120" style="${bg(t.soft)}border-radius:${Math.min(t.radius, 12)}px;"><tr><td align="center" valign="middle" style="font-size:44px;line-height:1;color:${t.accent};">${t.symbol}</td></tr></table>`
+  const photoTag = changed.has('photo')
+    ? `<tr><td align="center" style="padding-top:8px;">${updatedTag(t, wish.imageUrl ? 'New photo' : 'Photo removed', false)}</td></tr>`
+    : ''
 
   const lines: string[] = []
   if (wish.price) {
-    lines.push(`<div style="font-family:${body};font-size:18px;font-weight:700;color:${t.text};padding-top:10px;">${escapeHtml(wish.price)}</div>`)
+    lines.push(`<div style="font-family:${body};font-size:18px;font-weight:700;color:${t.text};padding-top:10px;">${escapeHtml(wish.price)}${tag('price')}</div>`)
+  } else if (changed.has('price')) {
+    lines.push(removedLine(t, 'Price removed'))
   }
   if (wish.url) {
-    lines.push(`<div style="font-family:${body};font-size:14px;padding-top:6px;"><a href="${escapeHtml(wish.url)}" target="_blank" style="color:${t.accent};text-decoration:underline;font-weight:600;">Show in shop&nbsp;&#8599;</a> <span style="color:${t.muted};">&middot; ${escapeHtml(hostname(wish.url))}</span></div>`)
+    lines.push(linkLine(t, 'Show in shop', wish.url, tag('url')))
   }
+  if (wish.altUrl) {
+    lines.push(linkLine(t, 'Alternative link', wish.altUrl, tag('altUrl')))
+  } else if (changed.has('altUrl')) {
+    lines.push(removedLine(t, 'Alternative link removed'))
+  }
+  const noteBorder = changed.has('note') ? `border:2px solid ${t.accent};` : ''
   const note = wish.note
-    ? `<tr><td style="padding:14px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${t.soft};border-radius:${Math.min(t.radius, 10)}px;"><tr><td style="padding:10px 14px;font-family:${body};font-size:14px;line-height:1.5;color:${t.text};text-align:left;white-space:pre-line;">${escapeHtml(shortNote(wish.note))}</td></tr></table></td></tr>`
-    : ''
+    ? `<tr><td style="padding:14px 0 0;">${changed.has('note') ? `<div style="text-align:left;padding-bottom:6px;">${updatedTag(t, 'Updated', false)}</div>` : ''}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="${bg(t.soft)}border-radius:${Math.min(t.radius, 10)}px;${noteBorder}"><tr><td style="padding:10px 14px;font-family:${body};font-size:14px;line-height:1.5;color:${t.text};text-align:left;white-space:pre-line;">${escapeHtml(shortNote(wish.note))}</td></tr></table></td></tr>`
+    : changed.has('note') ? `<tr><td align="center">${removedLine(t, 'Note removed')}</td></tr>` : ''
 
   return `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid ${t.border};border-radius:${t.radius}px;background:${t.card};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid ${t.border};border-radius:${t.radius}px;${bg(t.card)}">
   <tr>
     <td align="center" class="m-card" style="padding:18px 18px 18px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
         <tr><td align="center">${photo}</td></tr>
+        ${photoTag}
         <tr>
           <td align="center" style="padding-top:14px;">
             <div style="font-family:${t.display};font-size:${ds(t, 22)}px;line-height:1.35;color:${t.text};${t.displayStyle ?? ''}">${title}</div>
@@ -276,7 +314,7 @@ export function renderThemedEmail({ theme: t, subject, preview, heading, intro, 
   const buttonHtml = button
     ? `<table role="presentation" class="m-btn-wrap" cellpadding="0" cellspacing="0" border="0">
                       <tr>
-                        <td align="center" bgcolor="${t.accent}" style="border-radius:${t.buttonRadius}px;">
+                        <td align="center" bgcolor="${t.accent}" style="border-radius:${t.buttonRadius}px;${bg(t.accent)}">
                           <a href="${escapeHtml(button.href)}" target="_blank" class="m-btn" style="display:inline-block;padding:14px 30px;font-family:${body};font-size:16px;font-weight:700;color:${t.onAccent};text-decoration:none;border-radius:${t.buttonRadius}px;">
                             ${button.label}
                           </a>
@@ -290,25 +328,28 @@ export function renderThemedEmail({ theme: t, subject, preview, heading, intro, 
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<meta name="supported-color-schemes" content="light dark">
+<!-- Light only: every theme is drawn in its own fixed colours (dark themes included), so mail apps
+     must not re-colour it in dark mode (Apple Mail / Outlook respect this; Gmail's apps: see bg()) -->
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+<style>:root { color-scheme: light only; supported-color-schemes: light only; }</style>
 <title>${escapeHtml(subject)}</title>
 <!-- Loaded by clients that allow web fonts (Apple Mail, iOS); others (e.g. Gmail) use the fallbacks -->
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;700&family=${t.googleFont}&display=swap" rel="stylesheet">
 ${responsiveCss}
 </head>
-<body style="margin:0;padding:0;background:${t.page};">
+<body style="margin:0;padding:0;${bg(t.page)}">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preview)}</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${t.page};">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="${bg(t.page)}">
     <tr>
       <td align="center" class="m-outer" style="padding:32px 16px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;border-radius:${t.radius}px;overflow:hidden;border:1px solid ${t.border};background:${t.card};">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;border-radius:${t.radius}px;overflow:hidden;border:1px solid ${t.border};${bg(t.card)}">
 
           <!-- wordmark in the theme's display font -->
           <tr>
             <td align="center" class="m-head" style="padding:26px 24px 0;">
               <div style="font-family:${t.display};font-size:${ds(t, 30)}px;line-height:1.3;color:${t.accent};${t.displayStyle ?? ''}">Gimme!</div>
-              <div style="width:36px;height:2px;background:${t.accent};margin:10px auto 0;font-size:0;line-height:0;">&nbsp;</div>
+              <div style="width:36px;height:2px;${bg(t.accent)}margin:10px auto 0;font-size:0;line-height:0;">&nbsp;</div>
             </td>
           </tr>
 

@@ -21,6 +21,6 @@ export const updateItem = async (req: Request, res: Response) => {
 }
 
 export const deleteItem = async (req: Request, res: Response) => {
-  await itemService.deleteItem(currentUserId(req), itemId(req))
+  await itemService.deleteItem(currentUserId(req), itemId(req), req.body)
   res.status(204).end()
 }

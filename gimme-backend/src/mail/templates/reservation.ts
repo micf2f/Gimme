@@ -1,6 +1,6 @@
 import type { ThemeId } from '../../config/themes.js'
 import { c, escapeHtml, plainText, renderEmail, serif } from './layout.js'
-import { emailTheme, renderThemedEmail, shortNote, themedWishCard, type WishCardInput } from './themedLayout.js'
+import { emailTheme, renderThemedEmail, shortNote, themedWishCard, type WishCardInput, type WishPart } from './themedLayout.js'
 
 /**
  * Guest emails for reservations. Confirm + "reserved for you" wear the owner's wishlist theme with a card of
@@ -17,6 +17,7 @@ const wishText = (wish: Wish) => [
   `${wish.title} (${fromList(wish.ownerNickname)})`,
   ...(wish.price ? [`Price: ${wish.price}`] : []),
   ...(wish.url ? [`Where to buy it: ${wish.url}`] : []),
+  ...(wish.altUrl ? [`Alternative link: ${wish.altUrl}`] : []),
   ...(wish.note ? [`Note: ${shortNote(wish.note)}`] : []),
 ]
 
@@ -84,6 +85,81 @@ export function reservedEmail(wish: Wish & { cancelLink: string, wishlistLink: s
     button: { label: 'Cancel reservation', href: cancelLink },
     note: 'Changed your mind? The button frees the gift for someone else.<br>It works any time, as long as you keep this email.',
     footer: 'Keep this email: it’s the only way to cancel the reservation.',
+  })
+
+  return { subject, text, html }
+}
+
+const PART_NAMES: Record<WishPart, string> = {
+  photo: 'photo',
+  price: 'price',
+  url: 'shop link',
+  altUrl: 'alternative link',
+  note: 'note',
+}
+
+/** "the price and the note" */
+const listParts = (parts: WishPart[]) => {
+  const names = parts.map(part => `the ${PART_NAMES[part]}`)
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? ''
+}
+
+/** The owner edited a wish this guest reserved: the new card with the changed parts marked */
+export function wishUpdatedEmail(wish: Wish & { changedParts: WishPart[], wishlistLink: string }) {
+  const { title, ownerNickname, changedParts: changed, wishlistLink } = wish
+  const theme = emailTheme(wish.theme)
+  const subject = `A wish you reserved was updated: ${title}`
+  const what = listParts(changed)
+
+  const text = plainText([
+    `${ownerNickname} updated a wish you reserved. What changed: ${what}.`,
+    '',
+    ...wishText(wish),
+    '',
+    'Your reservation stays as it is.',
+    `The wishlist: ${wishlistLink}`,
+    'Changed your mind? Use the cancel link from your "Reserved for you" email.',
+  ])
+
+  const html = renderThemedEmail({
+    theme,
+    subject,
+    preview: `${ownerNickname} changed ${what}. Your reservation stays as it is.`,
+    heading: 'A wish you reserved was updated',
+    intro: `${escapeHtml(ownerNickname)} changed ${escapeHtml(what)}.<br>Your reservation stays as it is.`,
+    details: themedWishCard(theme, { ...wish, changed: new Set(changed) }),
+    button: { label: `Open ${ownerNickname}’s wishlist`, href: wishlistLink },
+    note: 'Changed your mind? Use the cancel button<br>in your “Reserved for you” email.',
+    footer: 'You got this email because you reserved this gift on Gimme.',
+  })
+
+  return { subject, text, html }
+}
+
+/** The owner removed a wish this guest reserved ("changed my mind"): the reservation is gone */
+export function wishRemovedEmail(wish: Wish & { wishlistLink: string }) {
+  const { title, ownerNickname, wishlistLink } = wish
+  const theme = emailTheme(wish.theme)
+  const subject = `A wish you reserved was removed: ${title}`
+
+  const text = plainText([
+    `${ownerNickname} removed a wish you reserved from their wishlist, so your reservation is cancelled:`,
+    ...wishText(wish),
+    '',
+    'There\'s nothing you need to do. Maybe another wish from the list would make a lovely gift?',
+    `The wishlist: ${wishlistLink}`,
+  ])
+
+  const html = renderThemedEmail({
+    theme,
+    subject,
+    preview: `${ownerNickname} changed their mind about "${title}". Your reservation is cancelled.`,
+    heading: 'A wish you reserved was removed',
+    intro: `${escapeHtml(ownerNickname)} changed their mind about this wish<br>and removed it, so your reservation is cancelled.`,
+    details: themedWishCard(theme, wish),
+    button: { label: `See ${ownerNickname}’s other wishes`, href: wishlistLink },
+    note: 'There’s nothing you need to do.<br>Maybe another wish from the list would make a lovely gift?',
+    footer: 'You got this email because you reserved this gift on Gimme.',
   })
 
   return { subject, text, html }

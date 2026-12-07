@@ -46,6 +46,7 @@ const imageFields = {
 export const createItemSchema = z.object({
   title,
   url: webUrl.nullable().optional(),
+  altUrl: webUrl.nullable().optional(),
   price: price.nullable().optional(),
   note: note.nullable().optional(),
   ...imageFields,
@@ -55,11 +56,21 @@ export const createItemSchema = z.object({
 export const updateItemSchema = z.object({
   title: title.optional(),
   url: webUrl.nullable().optional(),
+  altUrl: webUrl.nullable().optional(),
   price: price.nullable().optional(),
   note: note.nullable().optional(),
   ...imageFields,
   removeImage: z.literal(true).optional(),
 })
 
+/**
+ * Why a wish is removed. Needed for a reserved wish (the guest is affected):
+ * gifted = moves to the archive, the guest isn't emailed; changed_mind = deleted, the guest gets an email.
+ */
+export const deleteItemSchema = z.object({
+  reason: z.enum(['gifted', 'changed_mind'], 'Choose why you’re removing this wish').optional(),
+})
+
 export type CreateItemInput = z.infer<typeof createItemSchema>
 export type UpdateItemInput = z.infer<typeof updateItemSchema>
+export type DeleteItemInput = z.infer<typeof deleteItemSchema>

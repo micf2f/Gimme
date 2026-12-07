@@ -10,8 +10,9 @@ import { AuthToken } from '../models/authToken.js'
 import { User, type UserDoc } from '../models/user.js'
 import type { LoginInput, RegisterInput, ResetPasswordInput, UpdateUserInput } from '../validation/userSchemas.js'
 import {
-  EMAIL_VERIFY_RESEND_MS,
   EMAIL_VERIFY_TTL_MS,
+  LINK_EMAIL_WINDOW_MS,
+  LINK_EMAILS_PER_DAY,
   generateOpaqueToken,
   hashToken,
   PASSWORD_RESET_TTL_MS,
@@ -33,11 +34,40 @@ export type PublicUser = {
   emailVerified: boolean
   /** The owner's switch. Emails go out only when emailVerified is true too (on + not verified = waiting) */
   notifyReservations: boolean
+  /** While waiting: the daily "confirm your email" limit is used up until this time (ISO); null = can send */
+  newLinkAvailableAt: string | null
+  /** While waiting: how many more "confirm your email" links can be sent today */
+  newLinksLeft: number
 }
 export type AuthResult = { user: PublicUser, accessToken: string, refreshToken: string }
 
 type UserFields = Pick<UserDoc, '_id' | 'email' | 'nickname' | 'theme'>
-  & Partial<Pick<UserDoc, 'emailVerifiedAt' | 'notifyReservations'>>
+  & Partial<Pick<UserDoc, 'emailVerifiedAt' | 'notifyReservations' | 'emailVerifySends'>>
+
+/** Sends of the last 24 h, oldest first */
+const recentSends = (sends: Date[] = []) =>
+  sends.filter(at => Date.now() - at.getTime() < LINK_EMAIL_WINDOW_MS).sort((a, b) => a.getTime() - b.getTime())
+
+const newLinkAvailableAt = (user: UserFields): string | null => {
+  if (user.emailVerifiedAt) return null
+  const recent = recentSends(user.emailVerifySends)
+  if (recent.length < LINK_EMAILS_PER_DAY) return null
+  return new Date(recent[0].getTime() + LINK_EMAIL_WINDOW_MS).toISOString()
+}
+
+/**
+ * Takes one of the account's daily link-email slots, atomically: forgets sends older than 24 h, then adds one
+ * only while fewer than the limit are left (`field.<limit - 1>` missing = fewer than the limit).
+ * Returns the updated user, or null when today's limit is used up.
+ */
+const takeLinkEmailSlot = async (userId: Types.ObjectId, field: 'emailVerifySends' | 'passwordResetSends') => {
+  await User.updateOne({ _id: userId }, { $pull: { [field]: { $lt: new Date(Date.now() - LINK_EMAIL_WINDOW_MS) } } })
+  return User.findOneAndUpdate(
+    { _id: userId, [`${field}.${LINK_EMAILS_PER_DAY - 1}`]: { $exists: false } },
+    { $push: { [field]: new Date() } },
+    { returnDocument: 'after' },
+  )
+}
 
 const toPublicUser = (user: UserFields): PublicUser => ({
   id: user._id.toString(),
@@ -46,6 +76,8 @@ const toPublicUser = (user: UserFields): PublicUser => ({
   theme: user.theme ?? null,
   emailVerified: Boolean(user.emailVerifiedAt),
   notifyReservations: user.notifyReservations ?? false,
+  newLinkAvailableAt: newLinkAvailableAt(user),
+  newLinksLeft: Math.max(0, LINK_EMAILS_PER_DAY - recentSends(user.emailVerifySends).length),
 })
 
 const issueTokens = async (userId: Types.ObjectId | string) => {
@@ -123,6 +155,10 @@ export const requestPasswordReset = async (email: string) => {
   if (!user) {
     return
   }
+  // Daily limit (first email + 2 resends): silently nothing, so the answer still never reveals an account
+  if (!(await takeLinkEmailSlot(user._id, 'passwordResetSends'))) {
+    return
+  }
 
   // Only the newest link works
   await AuthToken.deleteMany({ type: 'password_reset', userId: user._id })
@@ -174,7 +210,7 @@ export const updateUser = async (id: string, { nickname, theme }: UpdateUserInpu
   if (nickname !== undefined) changes.nickname = nickname
   if (theme !== undefined) changes.theme = theme
 
-  const user = await User.findByIdAndUpdate(id, { $set: changes }, { new: true, runValidators: true })
+  const user = await User.findByIdAndUpdate(id, { $set: changes }, { returnDocument: 'after', runValidators: true })
   if (!user) {
     throw new AppError(404, 'User not found')
   }
@@ -184,10 +220,10 @@ export const updateUser = async (id: string, { nickname, theme }: UpdateUserInpu
 /**
  * The "email notifications" switch. Off and on are instant once the email is confirmed. Turning it on with
  * an unconfirmed email saves the wish to be notified and sends a "confirm your email" link (calling it
- * again resends, at most once a minute); notifications start when the link is opened.
+ * again resends; the first email + 2 resends per 24 h); notifications start when the link is opened.
  */
 export const setNotifications = async (id: string, enabled: boolean): Promise<PublicUser> => {
-  const user = await User.findByIdAndUpdate(id, { $set: { notifyReservations: enabled } }, { new: true })
+  const user = await User.findByIdAndUpdate(id, { $set: { notifyReservations: enabled } }, { returnDocument: 'after' })
   if (!user) {
     throw new AppError(404, 'User not found')
   }
@@ -195,9 +231,9 @@ export const setNotifications = async (id: string, enabled: boolean): Promise<Pu
     return toPublicUser(user)
   }
 
-  const last = await AuthToken.findOne({ type: 'email_verify', userId: user._id }).sort({ createdAt: -1 }).lean()
-  if (last && Date.now() - last.createdAt.getTime() < EMAIL_VERIFY_RESEND_MS) {
-    throw new AppError(429, 'We’ve just sent you a link. Please wait a minute before asking for a new one')
+  const slot = await takeLinkEmailSlot(user._id, 'emailVerifySends')
+  if (!slot) {
+    throw new AppError(429, 'You’ve asked for new links too many times today. Check your spam folder, or try again tomorrow')
   }
 
   // Only the newest link works
@@ -219,7 +255,7 @@ export const setNotifications = async (id: string, enabled: boolean): Promise<Pu
     }),
   })
 
-  return toPublicUser(user)
+  return toPublicUser(slot)
 }
 
 /** Opens a "confirm your email" link. Works without being logged in (the link may open in another browser). */
@@ -228,7 +264,7 @@ export const verifyEmail = async (token: string) => {
   if (!stored || stored.expiresAt.getTime() < Date.now()) {
     throw new AppError(400, 'This link has expired or was already used')
   }
-  const user = await User.findByIdAndUpdate(stored.userId, { $set: { emailVerifiedAt: new Date() } }, { new: true })
+  const user = await User.findByIdAndUpdate(stored.userId, { $set: { emailVerifiedAt: new Date() } }, { returnDocument: 'after' })
   if (!user) {
     throw new AppError(400, 'This link has expired or was already used')
   }

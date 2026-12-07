@@ -1,6 +1,8 @@
 import mongoose, { type InferSchemaType } from 'mongoose'
 import { ITEM_NOTE_MAX, ITEM_TITLE_MAX, PRICE_AMOUNT_MAX, URL_MAX } from '../config/limits.js'
 
+export const ARCHIVE_REASONS = ['gifted'] as const
+
 const priceSchema = new mongoose.Schema({
   // Minor units (cents) so money math never hits float rounding
   amount: {
@@ -57,6 +59,13 @@ const itemSchema = new mongoose.Schema({
     default: null,
     maxlength: URL_MAX,
   },
+  // "Alternative link": once a reserved wish has a link it can't change (the guest may already be buying it
+  // there), so the owner adds another one here. Kept (and both editable) after the reservation ends.
+  altUrl: {
+    type: String,
+    default: null,
+    maxlength: URL_MAX,
+  },
   imageId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Image',
@@ -79,6 +88,18 @@ const itemSchema = new mongoose.Schema({
   },
   reservation: {
     type: reservationSchema,
+    default: null,
+  },
+  // Set when the owner removes a reserved wish because it was gifted: it leaves the lists (owner + guests)
+  // and the 30-item count, keeps its photo and reservation (so the guest's cancel link can say "already
+  // gifted"). An archive screen comes later.
+  archivedAt: {
+    type: Date,
+    default: null,
+  },
+  archivedReason: {
+    type: String,
+    enum: ARCHIVE_REASONS,
     default: null,
   },
 }, { timestamps: true })
