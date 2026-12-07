@@ -1,17 +1,19 @@
 import { useMemo, useState } from 'react'
 import type { Item } from '../../api/items.ts'
 
-/** 'default' = no sort button active: the list's own order (newest first) */
+/** 'default' = no sort button active: the owner's own order (drag-and-drop), exactly as the API sends it */
 export type SortId = 'default' | 'newest' | 'oldest' | 'price-asc' | 'price-desc'
 
 const byNewest = (a: Item, b: Item) => b.createdAt.localeCompare(a.createdAt)
 
 /**
  * Price sorting never converts currencies: wishes are grouped by currency (the most used one first),
- * sorted by amount inside each group, and wishes without a price go last.
+ * sorted by amount inside each group, and wishes without a price go last. Ties keep the owner's order
+ * (Array.sort is stable).
  */
 export function sortItems(items: Item[], sort: SortId): Item[] {
-  if (sort === 'default' || sort === 'newest') return [...items].sort(byNewest)
+  if (sort === 'default') return items
+  if (sort === 'newest') return [...items].sort(byNewest)
   if (sort === 'oldest') return [...items].sort((a, b) => byNewest(b, a))
 
   const direction = sort === 'price-asc' ? 1 : -1
@@ -23,13 +25,13 @@ export function sortItems(items: Item[], sort: SortId): Item[] {
     if (!a.price || !b.price) {
       if (a.price) return -1
       if (b.price) return 1
-      return byNewest(a, b)
+      return 0
     }
     if (a.price.currency !== b.price.currency) {
       return (perCurrency.get(b.price.currency)! - perCurrency.get(a.price.currency)!)
         || a.price.currency.localeCompare(b.price.currency)
     }
-    return (a.price.amount - b.price.amount) * direction || byNewest(a, b)
+    return (a.price.amount - b.price.amount) * direction
   })
 }
 

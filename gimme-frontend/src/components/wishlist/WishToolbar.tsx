@@ -17,7 +17,7 @@ const nextSort: Record<'date' | 'price', (sort: SortId) => SortId> = {
 
 /**
  * Guest page toolbar: Date and Price sort buttons (separate, one active at a time: newest → oldest → off,
- * low → high → high → low → off) + "Hide reserved" toggle. Off = the default order, newest first.
+ * low → high → high → low → off) + "Hide reserved" toggle. Off = the owner’s own order (drag-and-drop).
  */
 export default function WishToolbar({ sort, setSort, hideReserved, setHideReserved }: Props) {
   const { themeDef } = useAppSettings()
