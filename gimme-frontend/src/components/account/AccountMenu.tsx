@@ -136,9 +136,10 @@ export default function AccountMenu() {
           />
           <MenuItem icon={PencilSquareIcon} label='Edit nickname' onClick={() => openDialog('nickname')} />
           <NotificationsToggle />
-          <MenuItem icon={ArrowRightStartOnRectangleIcon} label='Log out' onClick={onLogout} disabled={loggingOut} />
 
+          {/* Leaving: log out, then delete account last */}
           <div className='mx-2 my-1.5 border-t border-border' />
+          <MenuItem icon={ArrowRightStartOnRectangleIcon} label='Log out' onClick={onLogout} disabled={loggingOut} />
           <MenuItem icon={TrashIcon} label='Delete account' onClick={() => openDialog('delete')} tone='danger' />
         </div>
       )}

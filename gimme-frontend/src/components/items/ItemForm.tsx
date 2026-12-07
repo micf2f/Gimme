@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { InformationCircleIcon } from '@heroicons/react/24/solid'
+import { InformationCircleIcon, LockClosedIcon } from '@heroicons/react/24/solid'
 import { ApiError } from '../../api/client.ts'
 import { fromMinorUnits, ITEM_LIMITS, itemImageSrc, itemsApi, type Item } from '../../api/items.ts'
 import { errorMessages, formOptions } from '../../forms/formHelpers.ts'
@@ -34,6 +34,7 @@ function initialValues(item?: Item): ItemFormInput {
   return {
     title: item?.title ?? '',
     url: item?.url ?? '',
+    altUrl: item?.altUrl ?? '',
     priceAmount: item?.price ? fromMinorUnits(item.price) : '',
     currency: item?.price?.currency ?? lastCurrency(),
     note: item?.note ?? '',
@@ -43,6 +44,11 @@ function initialValues(item?: Item): ItemFormInput {
 export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props) {
   const isEdit = Boolean(item)
   const existingSrc = item ? itemImageSrc(item) : null
+  // A reserved wish (the guest may already be buying it): the name stays, and the link once it has one
+  const reserved = Boolean(item?.isReserved)
+  const urlLocked = reserved && Boolean(item?.url)
+  // Shown once the main link is locked, and kept (editable) after the reservation ends
+  const showAltUrl = urlLocked || Boolean(item?.altUrl)
 
   const [photo, setPhoto] = useState<PhotoState>(existingSrc ? { kind: 'existing', src: existingSrc } : { kind: 'none' })
   const [photoError, setPhotoError] = useState<string | null>(null)
@@ -104,24 +110,49 @@ export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props)
     <form onSubmit={onSubmit} noValidate className='flex flex-col gap-4'>
       {errors.root?.server && <FormAlert>{errors.root.server.message}</FormAlert>}
 
+      {reserved && (
+        <div className='flex items-start gap-2.5 rounded-[min(var(--radius-control),0.75rem)] border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-text'>
+          <LockClosedIcon className='mt-0.5 size-4 shrink-0 text-accent burgundy:text-gold' aria-hidden='true' />
+          <p>
+            A friend has reserved this wish, so some fields can’t be changed now. We’ll let them know about other changes by email.
+          </p>
+        </div>
+      )}
+
       <TextField
         label='Name'
         placeholder='e.g. Ceramic matcha set'
         maxLength={ITEM_LIMITS.title + 20}
         autoFocus={!isEdit}
+        locked={reserved}
         {...register('title')}
         errors={errorMessages(errors.title)}
       />
 
       <TextField
         label='Link to the shop'
-        labelNote='optional'
+        labelNote={urlLocked ? undefined : 'optional'}
         type='url'
         inputMode='url'
         placeholder='https://'
+        locked={urlLocked}
+        hint={reserved && !urlLocked ? 'You can add a link once. After that it stays as it is, and you can add an alternative one.' : undefined}
         {...register('url')}
         errors={errorMessages(errors.url)}
       />
+
+      {showAltUrl && (
+        <TextField
+          label='Alternative link'
+          labelNote='optional'
+          type='url'
+          inputMode='url'
+          placeholder='https://'
+          hint='Found it somewhere else? Your friends will see it under the main link.'
+          {...register('altUrl')}
+          errors={errorMessages(errors.altUrl)}
+        />
+      )}
 
       {/* Price: amount + currency side by side. "12,99" turns into "12.99" while typing. */}
       <fieldset className='flex flex-col gap-1.5'>
@@ -188,7 +219,7 @@ export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props)
       {!isEdit && (
         <p className='flex items-start gap-2 text-sm text-muted'>
           <InformationCircleIcon className='mt-0.5 size-4 shrink-0 text-accent burgundy:text-gold' aria-hidden='true' />
-          Once a friend reserves this wish, you won’t be able to edit or remove it.
+          Once a friend reserves this wish, its name and link stay as they are, so they can find the right gift.
         </p>
       )}
 

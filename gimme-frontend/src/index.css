@@ -659,3 +659,39 @@
   [data-theme='mono'] .wish-card[data-view='list'] .reserved-badge,
   [data-theme='forest'] .wish-card[data-view='list'] .reserved-badge { padding: 4px 6px; letter-spacing: 0.1em; }
 }
+
+/* Photo / card grid on phones and tablets: 3 columns, so cards are only ~110–230px wide. Badges, notes and
+   Kitty's ears / paws shrink with them; desktops (4–5 columns) keep the sizes above. */
+@media (max-width: 1023px) {
+  .wish-card:not([data-view='list']) .reserved-note { font-size: 10px; line-height: 1.3; }
+  .wish-card:not([data-view='list']) svg.reserved-badge { width: 40px; height: 40px; }
+  [data-theme='mono'] .wish-card:not([data-view='list']) .reserved-badge { top: 6px; left: 6px; gap: 3px; font-size: 8px; padding: 3px 5px; letter-spacing: 0.1em; }
+  [data-theme='mono'] .wish-card:not([data-view='list']) .reserved-badge svg { width: 11px; height: 11px; }
+  [data-theme='pink'] .wish-card:not([data-view='list']) .reserved-badge { font-size: 17px; -webkit-text-stroke-width: 1.5px; }
+  [data-theme='pink'] .wish-card:not([data-view='list']) .reserved-badge svg { height: 8px; }
+  [data-theme='funny'] .wish-card:not([data-view='list']) .reserved-badge { font-size: 10px; padding: 2px 0; }
+  [data-theme='strict'] .wish-card:not([data-view='list']) .reserved-badge > span { gap: 4px; font-size: 10px; padding: 4px 7px; }
+  [data-theme='neon'] .wish-card:not([data-view='list']) .reserved-badge { font-size: 10px; padding: 5px 0; }
+  [data-theme='forest'] .wish-card:not([data-view='list']) .reserved-badge { right: 6px; top: 6px; font-size: 8px; letter-spacing: 0.1em; padding: 4px 7px; border-radius: 10px 0 10px 0; }
+  [data-theme='forest'] .wish-card:not([data-view='list']) .reserved-note { font-size: 9px; letter-spacing: 0.08em; }
+  [data-theme='sky'] .wish-card:not([data-view='list']) .reserved-badge { gap: 3px; font-size: 10px; padding: 3px 7px 3px 6px; border-width: 1px; }
+  [data-theme='sky'] .wish-card:not([data-view='list']) .reserved-badge svg { width: 10px; height: 10px; }
+  [data-theme='burgundy'] .wish-card:not([data-view='list']) .reserved-badge { width: 76px; height: 76px; }
+  [data-theme='burgundy'] .wish-card:not([data-view='list']) .reserved-badge > span { top: 14px; right: -32px; width: 110px; font-size: 10px; padding: 2px 0; }
+  [data-theme='burgundy'] .wish-card:not([data-view='list']) .reserved-note { font-size: 11px; }
+  [data-theme='cat'] .wish-card:not([data-view='list']) .reserved-badge { gap: 3px; font-size: 10px; padding: 4px 7px 4px 6px; }
+  [data-theme='cat'] .wish-card:not([data-view='list']) .reserved-badge svg { width: 11px; height: 11px; }
+  /* Thinner frames so the photo and name keep their room */
+  [data-theme='pink'] .wish-card:not([data-view='list']) { padding: 12px 5px 0; }
+  [data-theme='pink'] .wish-card[data-view='photo'] { padding-bottom: 16px; }
+  [data-theme='pink'] .wish-card:not([data-view='list'])::before { top: 3px; width: 54px; height: 16px; }
+  [data-theme='pink'] .wish-card[data-view='card'] .wish-body { padding-inline: 2px; }
+  [data-theme='sky'] .wish-card:not([data-view='list']) { --puff: 9px; margin-bottom: 10px; }
+  [data-theme='sky'] .wish-card[data-view='card'] { padding: 5px 5px var(--puff); }
+  [data-theme='sky'] .wish-card[data-view='photo'] { padding: 5px 5px calc(10px + var(--puff)); }
+  [data-theme='sky'] .wish-photo { border-radius: 0.625rem; }
+  /* smaller corner ornaments too: the frame must stay wider than them */
+  [data-theme='burgundy'] .wish-card:not([data-view='list']) { padding: 9px; }
+  [data-theme='burgundy'] .wish-card:not([data-view='list'])::before { inset: 1px; background-size: 8px; }
+  [data-theme='burgundy'] .wish-card[data-view='card'] .wish-body { padding-bottom: 6px; }
+}

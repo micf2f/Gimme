@@ -53,7 +53,11 @@ export default function ForgotPassword() {
             <span className='font-semibold break-all text-text'>{sentTo}</span>
             , we’ve sent a link to reset the password. It’s valid for 1 hour.
           </p>
-          <p className='text-sm text-muted'>Don’t see it? Check your spam folder.</p>
+          <p className='text-sm text-muted'>
+            Don’t see it? Check your spam folder.
+            <br />
+            You can ask for up to 3 reset links a day (the first one + 2 resends); only the newest one works.
+          </p>
           <Button variant='secondary' className='w-full' onClick={() => setSentTo('')}>
             Use a different email
           </Button>

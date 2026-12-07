@@ -39,6 +39,7 @@ const note = z.string()
 export const itemFormSchema = z.object({
   title,
   url,
+  altUrl: url,
   priceAmount,
   currency: z.string().length(3),
   note,
@@ -64,12 +65,13 @@ export const itemFormSchema = z.object({
 export type ItemFormInput = z.input<typeof itemFormSchema>
 export type ItemFormValues = z.output<typeof itemFormSchema>
 
-export const itemFormFields = ['title', 'url', 'priceAmount', 'currency', 'note'] as const
+export const itemFormFields = ['title', 'url', 'altUrl', 'priceAmount', 'currency', 'note'] as const
 
 export function toItemFields(values: ItemFormValues): ItemFields {
   return {
     title: values.title,
     url: values.url || null,
+    altUrl: values.altUrl || null,
     price: values.priceAmount ? { amount: toMinorUnits(values.priceAmount, values.currency), currency: values.currency } : null,
     note: values.note || null,
   }

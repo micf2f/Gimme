@@ -1,5 +1,5 @@
 import { useId, useState, type ComponentProps } from 'react'
-import { EyeIcon, EyeSlashIcon } from '@heroicons/react/24/solid'
+import { EyeIcon, EyeSlashIcon, LockClosedIcon } from '@heroicons/react/24/solid'
 
 type Props = Omit<ComponentProps<'input'>, 'id'> & {
   label: string
@@ -8,10 +8,12 @@ type Props = Omit<ComponentProps<'input'>, 'id'> & {
   /** All problems with this field; every one is shown, not just the first */
   errors?: string[]
   hint?: string
+  /** Read-only: same box as other inputs, grey text, a lock inside on the right (e.g. the name of a reserved wish) */
+  locked?: boolean
 }
 
 /** Works with React Hook Form: spread `{...register('field')}` into it (ref is passed through in React 19) */
-export default function TextField({ label, labelNote, errors = [], hint, type = 'text', className = '', ...props }: Props) {
+export default function TextField({ label, labelNote, errors = [], hint, locked = false, type = 'text', className = '', ...props }: Props) {
   const id = useId()
   const [revealed, setRevealed] = useState(false)
   const isPassword = type === 'password'
@@ -23,6 +25,7 @@ export default function TextField({ label, labelNote, errors = [], hint, type = 
       <label htmlFor={id} className='text-sm font-medium text-text'>
         {label}
         {labelNote && <span className='font-normal text-muted'>{` (${labelNote})`}</span>}
+        {locked && <span className='sr-only'> (locked)</span>}
       </label>
       <div className='relative'>
         <input
@@ -30,11 +33,22 @@ export default function TextField({ label, labelNote, errors = [], hint, type = 
           type={isPassword && revealed ? 'text' : type}
           aria-invalid={hasError}
           aria-describedby={describedBy}
-          className={`h-11 w-full rounded-control border bg-surface px-4 text-text transition-colors placeholder:text-muted/70 focus:border-accent focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-accent/30 funny:border-2 ${
-            isPassword ? 'pr-11' : ''
-          } ${hasError ? 'border-danger' : 'border-border'}`}
+          readOnly={locked || props.readOnly}
+          // Locked: never takes focus (no click, no Tab), so no cursor and no focus border: it never looks typeable
+          tabIndex={locked ? -1 : props.tabIndex}
+          className={`h-11 w-full rounded-control border bg-surface px-4 transition-colors placeholder:text-muted/70 focus:outline-none focus-visible:outline-none funny:border-2 ${
+            isPassword || locked ? 'pr-11' : ''
+          } ${hasError ? 'border-danger' : 'border-border'} ${
+            locked
+              ? 'cursor-not-allowed text-muted caret-transparent select-none'
+              : 'text-text focus:border-accent focus:ring-2 focus:ring-accent/30'
+          }`}
           {...props}
+          onMouseDown={locked ? event => event.preventDefault() : props.onMouseDown}
         />
+        {locked && (
+          <LockClosedIcon className='pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-accent/70 burgundy:text-gold/70' aria-hidden='true' />
+        )}
         {isPassword && (
           <button
             type='button'

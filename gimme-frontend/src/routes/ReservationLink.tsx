@@ -187,6 +187,24 @@ export function CancelReservation() {
     )
   }
 
+  // The owner already got this gift (they marked it as gifted): nothing to cancel, and a nice note instead
+  if (info?.gifted) {
+    return (
+      <AuthCard
+        title='Already gifted 🎉'
+        icon={GiftIcon}
+        subtitle={(
+          <>
+            <span className='font-semibold text-text'>{info.itemTitle}</span>
+            {` from ${info.ownerNickname}’s wishlist has already been gifted, so there’s nothing to cancel.`}
+          </>
+        )}
+      >
+        <OpenListLink result={info} />
+      </AuthCard>
+    )
+  }
+
   // Already cancelled (or a broken link): say so right away instead of offering a button that can't work
   if (infoError) {
     return (

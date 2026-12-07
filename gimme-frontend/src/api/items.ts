@@ -20,13 +20,18 @@ export type Item = {
   id: string
   title: string
   url: string | null
+  /** "Alternative link", added while the wish was reserved (its main link was locked); shown under `url` */
+  altUrl: string | null
   /** Path on the API (`/images/…`); null → theme placeholder */
   imagePath: string | null
   /** Photo height / width; null without a photo */
   imageAspect: number | null
   price: Price | null
   note: string | null
-  /** A guest reserved it (never who). Reserved items can't be edited or removed. */
+  /**
+   * A guest reserved it (never who). Then the name is locked, and the link once it's set (`altUrl` takes a new
+   * one); removing it asks for a reason.
+   */
   isReserved: boolean
   createdAt: string
   updatedAt: string
@@ -35,9 +40,12 @@ export type Item = {
 export type ItemFields = {
   title: string
   url: string | null
+  altUrl: string | null
   price: Price | null
   note: string | null
 }
+
+export type RemoveReason = 'gifted' | 'changed_mind'
 
 /** Photo change sent with create/edit. `keep` = leave it as it is (edit only). */
 export type PhotoChange =
@@ -63,11 +71,15 @@ export const itemsApi = {
   list: () => request<{ items: Item[], limit: number }>('/wishlist/me/items', { auth: true }),
   create: (fields: ItemFields, photo: PhotoChange) =>
     request<Item>('/wishlist/me/items', { method: 'POST', body: itemBody(fields, photo), auth: true }),
-  /** 409 when the item got reserved meanwhile */
+  /** 409 for a change of a reserved wish's name / locked link, or when it got reserved meanwhile */
   update: (id: string, fields: Partial<ItemFields>, photo: PhotoChange) =>
     request<Item>(`/wishlist/me/items/${id}`, { method: 'PATCH', body: itemBody(fields, photo), auth: true }),
-  /** 409 when the item is reserved */
-  remove: (id: string) => request<null>(`/wishlist/me/items/${id}`, { method: 'DELETE', auth: true }),
+  /**
+   * A reserved wish needs a reason (409 without one): `gifted` moves it to the archive (no email),
+   * `changed_mind` deletes it and emails the guest. A free wish needs none.
+   */
+  remove: (id: string, reason?: RemoveReason) =>
+    request<null>(`/wishlist/me/items/${id}`, { method: 'DELETE', body: reason ? { reason } : undefined, auth: true }),
 }
 
 /** Full photo URL (mock/demo data may already use absolute URLs) */

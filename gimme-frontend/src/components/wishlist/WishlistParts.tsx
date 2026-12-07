@@ -34,7 +34,7 @@ export function WishlistHeading({ nickname, children }: { nickname: string | und
   )
 }
 
-/** Masonry columns for photo / card views, one centred column for the list view */
+/** Masonry columns for photo / card views (2 on phones, 3 on tablets, 4–5 on desktops), one centred column for the list view */
 export function WishGrid({ items, view, onOpen }: { items: Item[], view: ViewId, onOpen: (item: Item) => void }) {
   if (view === 'list') {
     return (
@@ -45,7 +45,7 @@ export function WishGrid({ items, view, onOpen }: { items: Item[], view: ViewId,
   }
   return (
     // phone: 1 per row, tablet (640–1023px): 2, desktop: 4–5
-    <div className='columns-1 gap-3 sm:columns-2 sm:gap-4 lg:columns-4 xl:columns-5'>
+    <div className='columns-2 gap-2 sm:columns-3 sm:gap-3 lg:columns-4 lg:gap-4 xl:columns-5'>
       {items.map(item => <WishItem key={item.id} item={item} view={view} onOpen={onOpen} />)}
     </div>
   )
@@ -54,12 +54,12 @@ export function WishGrid({ items, view, onOpen }: { items: Item[], view: ViewId,
 /** Grey placeholders while the list loads */
 export function ListSkeleton() {
   return (
-    <div className='columns-1 gap-3 sm:columns-2 sm:gap-4 lg:columns-4 xl:columns-5' aria-busy='true' aria-label='Loading wishes'>
+    <div className='columns-2 gap-2 sm:columns-3 sm:gap-3 lg:columns-4 lg:gap-4 xl:columns-5' aria-busy='true' aria-label='Loading wishes'>
       {[1.2, 0.8, 1, 1.4, 0.9].map((aspect, i) => (
         <div
           key={i}
           style={{ aspectRatio: `1 / ${aspect}` }}
-          className='mb-3 animate-pulse break-inside-avoid rounded-card bg-surface-2 sm:mb-4'
+          className='mb-2 animate-pulse break-inside-avoid rounded-card bg-surface-2 sm:mb-3 lg:mb-4'
         />
       ))}
     </div>

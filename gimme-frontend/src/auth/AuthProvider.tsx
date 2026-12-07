@@ -60,7 +60,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     try {
       applyUser(await authApi.setNotifications(enabled))
     } catch (error) {
-      // 429 "wait a minute": the switch was still saved as on, so show that
+      // 429 (daily limit of confirm emails): the switch was still saved as on, so show that
       if (enabled && error instanceof ApiError && error.status === 429) {
         setUser(current => current && { ...current, notifyReservations: true })
       }

@@ -1,6 +1,6 @@
 import { displayAspect, formatPrice, hostname, itemImageSrc, type Item } from '../api/items.ts'
 import { useAppSettings } from '../theme/settingsContext.ts'
-import { wishTitleClass } from './items/titleStyles.ts'
+import { wishTitleClass, wishTitleGridClass } from './items/titleStyles.ts'
 import { ReservedBadge, ReservedNote } from './ReservedMark.tsx'
 import type { ViewId } from '../theme/themes.ts'
 
@@ -33,13 +33,13 @@ export function WishPhoto({ item, className = '', showTitle = false }: { item: I
 
   if (!src) {
     return (
-      <div className={`flex flex-col items-center justify-center bg-surface-2 px-3 sm:px-4 ${className}`} aria-hidden='true'>
+      <div className={`flex flex-col items-center justify-center bg-surface-2 px-1.5 sm:px-3 lg:px-4 ${className}`} aria-hidden='true'>
         {theme === 'cat'
           // Kitty: the cat's head instead of the theme icon
           ? <span className='kitty-head block aspect-[112/98] w-2/5 max-w-28' />
           : <PlaceholderIcon className='size-1/4 max-h-16 max-w-16 text-accent/40 burgundy:text-gold/40' />}
         {showTitle && (
-          <p className={`wish-placeholder-title title-fit line-clamp-3 w-full text-center text-text ${wishTitleClass}`}>
+          <p className={`wish-placeholder-title title-fit line-clamp-3 w-full text-center text-text ${wishTitleGridClass}`}>
             {item.title}
           </p>
         )}
@@ -84,7 +84,7 @@ export default function WishItem({ item, view, onOpen }: Props) {
         title={item.isReserved ? `${item.title} (reserved)` : item.title}
         data-view='photo'
         data-reserved={item.isReserved || undefined}
-        className={`${cardBase} mb-3 block break-inside-avoid sm:mb-4`}
+        className={`${cardBase} mb-2 block break-inside-avoid sm:mb-3 lg:mb-4`}
       >
         <div style={{ aspectRatio: `1 / ${aspect}` }} className='wish-photo relative overflow-hidden'>
           <WishPhoto item={item} className='h-full' showTitle />
@@ -100,20 +100,20 @@ export default function WishItem({ item, view, onOpen }: Props) {
       <article
         data-view='card'
         data-reserved={item.isReserved || undefined}
-        className={`${cardBase} mb-3 block break-inside-avoid sm:mb-4`}
+        className={`${cardBase} mb-2 block break-inside-avoid sm:mb-3 lg:mb-4`}
       >
         <div style={{ aspectRatio: `1 / ${aspect}` }} className='wish-photo relative overflow-hidden'>
           <WishPhoto item={item} className='h-full' />
           {item.isReserved && <ReservedBadge />}
         </div>
-        <div className='wish-body px-3 py-2.5 sm:px-4 sm:py-3'>
-          <h3 className={`title-fit line-clamp-2 ${wishTitleClass}`}>
+        <div className='wish-body px-2 py-1.5 sm:px-3 sm:py-2 lg:px-4 lg:py-3'>
+          <h3 className={`title-fit line-clamp-2 ${wishTitleGridClass}`}>
             {item.title}
           </h3>
           {/* Always a price line ("No price" when missing), like the details dialog.
               inline-flex so themes that centre the caption (Rose, Burgundy) centre icon + price together */}
-          <p className='mt-1 inline-flex items-center gap-1 font-body text-xs sm:text-sm'>
-            <PriceIcon className='size-3.5 shrink-0 text-accent sm:size-4' aria-hidden='true' />
+          <p className='mt-1 inline-flex items-center gap-1 font-body text-[11px] sm:text-xs lg:text-sm'>
+            <PriceIcon className='size-3 shrink-0 text-accent sm:size-3.5 lg:size-4' aria-hidden='true' />
             {item.price
               ? <span className='font-semibold text-text'>{formatPrice(item.price)}</span>
               : <span className='text-muted italic'>No price</span>}

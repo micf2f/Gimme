@@ -4,6 +4,8 @@ import {
   CalendarDaysIcon,
   ChatBubbleBottomCenterTextIcon,
   GiftIcon,
+  HeartIcon,
+  LinkIcon,
   LockClosedIcon,
   LockOpenIcon,
   PencilSquareIcon,
@@ -11,7 +13,7 @@ import {
   TrashIcon,
 } from '@heroicons/react/24/solid'
 import { ApiError } from '../../api/client.ts'
-import { displayAspect, formatPrice, hostname, itemsApi, type Item } from '../../api/items.ts'
+import { displayAspect, formatPrice, hostname, itemsApi, type Item, type RemoveReason } from '../../api/items.ts'
 import { useAppSettings } from '../../theme/settingsContext.ts'
 import { statusLabels } from '../../theme/statusLabels.ts'
 import { ReservedBadge } from '../ReservedMark.tsx'
@@ -161,23 +163,15 @@ function ItemDetails({ item, actions }: { item: Item, actions: ReactNode }) {
           </InfoLine>
 
           <InfoLine icon={ShoppingBagIcon}>
-            {item.url
-              ? (
-                  // One link: "Show in shop ↗ · shop.com" (the site name in muted text, same size)
-                  <a
-                    href={item.url}
-                    target='_blank'
-                    rel='noreferrer noopener'
-                    className='group/link flex min-w-0 items-center gap-1.5'
-                  >
-                    <span className='font-medium whitespace-nowrap text-accent underline-offset-4 group-hover/link:underline burgundy:text-gold'>Show in shop</span>
-                    <ArrowUpRightIcon className='size-3.5 shrink-0 text-accent burgundy:text-gold' aria-hidden='true' />
-                    <span className='text-muted' aria-hidden='true'>·</span>
-                    <span className='truncate text-muted'>{hostname(item.url)}</span>
-                  </a>
-                )
-              : <Missing>No link</Missing>}
+            {item.url ? <ShopLink url={item.url} label='Show in shop' /> : <Missing>No link</Missing>}
           </InfoLine>
+
+          {/* The second link the owner added once the main one was locked by a reservation */}
+          {item.altUrl && (
+            <InfoLine icon={LinkIcon}>
+              <ShopLink url={item.altUrl} label='Alternative link' />
+            </InfoLine>
+          )}
 
           <InfoLine icon={CalendarDaysIcon}>
             <span className='text-muted'>
@@ -203,6 +197,18 @@ function ItemDetails({ item, actions }: { item: Item, actions: ReactNode }) {
   )
 }
 
+/** One link: "Show in shop ↗ · shop.com" (the site name in muted text, same size) */
+function ShopLink({ url, label }: { url: string, label: string }) {
+  return (
+    <a href={url} target='_blank' rel='noreferrer noopener' className='group/link flex min-w-0 items-center gap-1.5'>
+      <span className='font-medium whitespace-nowrap text-accent underline-offset-4 group-hover/link:underline burgundy:text-gold'>{label}</span>
+      <ArrowUpRightIcon className='size-3.5 shrink-0 text-accent burgundy:text-gold' aria-hidden='true' />
+      <span className='text-muted' aria-hidden='true'>·</span>
+      <span className='truncate text-muted'>{hostname(url)}</span>
+    </a>
+  )
+}
+
 /** Plain text, not a box: the note above is the only boxed field */
 function LockedNotice({ children }: { children: ReactNode }) {
   return (
@@ -214,12 +220,14 @@ function LockedNotice({ children }: { children: ReactNode }) {
 }
 
 function OwnerActions({ item, onEdit, onDelete }: { item: Item, onEdit: () => void, onDelete: () => void }) {
-  if (item.isReserved) {
-    return <LockedNotice>A friend has reserved this wish, so it can’t be edited or removed. You won’t find out who. It’s a surprise!</LockedNotice>
-  }
   return (
     // Always stacked, full width, in every theme (user's choice: side by side only fit some fonts)
     <div className='flex flex-col gap-2'>
+      {item.isReserved && (
+        <div className='pb-1'>
+          <LockedNotice>A friend has reserved this wish. You won’t find out who. It’s a surprise!</LockedNotice>
+        </div>
+      )}
       <Button onClick={onEdit} className='w-full whitespace-nowrap'>
         <PencilSquareIcon className='size-4' aria-hidden='true' />
         Edit
@@ -271,6 +279,21 @@ function formatDate(iso: string) {
   return new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso))
 }
 
+const REASONS: { value: RemoveReason, icon: typeof GiftIcon, title: string, text: string }[] = [
+  {
+    value: 'gifted',
+    icon: GiftIcon,
+    title: 'It was gifted',
+    text: 'The wish moves to your archive. Your friend won’t get an email.',
+  },
+  {
+    value: 'changed_mind',
+    icon: HeartIcon,
+    title: 'I changed my mind',
+    text: 'The wish is removed, and we’ll let your friend know by email that it’s no longer on your list.',
+  },
+]
+
 function ConfirmDelete({ item, onBack, onClose, onDeleted, onStale }: {
   item: Item
   onBack: () => void
@@ -280,12 +303,15 @@ function ConfirmDelete({ item, onBack, onClose, onDeleted, onStale }: {
 }) {
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // A reserved wish needs a reason: a friend may already be buying it
+  const [reason, setReason] = useState<RemoveReason | null>(null)
+  const needsReason = item.isReserved
 
   async function remove() {
     setDeleting(true)
     setError(null)
     try {
-      await itemsApi.remove(item.id)
+      await itemsApi.remove(item.id, needsReason ? reason ?? undefined : undefined)
       onDeleted?.(item.id)
       onClose()
     } catch (err) {
@@ -300,14 +326,60 @@ function ConfirmDelete({ item, onBack, onClose, onDeleted, onStale }: {
     <Modal title='Remove this wish?' onClose={onClose}>
       <div className='flex flex-col gap-4'>
         {error && <FormAlert>{error}</FormAlert>}
-        <p className='text-sm text-text sm:text-base'>
-          Remove “
-          <span className='font-semibold break-words'>{item.title}</span>
-          ” from your wishlist? This can’t be undone.
-        </p>
+        {needsReason
+          ? (
+              <>
+                <p className='text-sm text-text sm:text-base'>
+                  A friend has reserved “
+                  <span className='font-semibold break-words'>{item.title}</span>
+                  ”. Why are you removing it?
+                </p>
+                <div role='radiogroup' aria-label='Why are you removing it?' className='flex flex-col gap-2'>
+                  {REASONS.map(({ value, icon: Icon, title, text }) => {
+                    const active = reason === value
+                    return (
+                      <button
+                        key={value}
+                        type='button'
+                        role='radio'
+                        aria-checked={active}
+                        onClick={() => setReason(value)}
+                        className={`flex cursor-pointer items-start gap-3 rounded-control border px-4 py-3 text-left transition-colors funny:border-2 ${
+                          active
+                            ? 'border-accent bg-accent/10 burgundy:border-gold burgundy:bg-gold/10'
+                            : 'border-border bg-surface hover:bg-surface-2'
+                        }`}
+                      >
+                        <Icon className={`mt-0.5 size-5 shrink-0 ${active ? 'text-accent burgundy:text-gold' : 'text-muted'}`} aria-hidden='true' />
+                        <span className='flex min-w-0 flex-col gap-0.5'>
+                          <span className='text-sm font-semibold text-text sm:text-base'>{title}</span>
+                          <span className='text-sm text-muted'>{text}</span>
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </>
+            )
+          : (
+              <p className='text-sm text-text sm:text-base'>
+                Remove “
+                <span className='font-semibold break-words'>{item.title}</span>
+                ” from your wishlist? This can’t be undone.
+              </p>
+            )}
         <div className='flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
           <Button type='button' variant='secondary' onClick={onBack}>Cancel</Button>
-          <Button type='button' variant='danger' loading={deleting} onClick={() => void remove()}>Remove</Button>
+          <Button
+            type='button'
+            // A gift isn't a loss: archiving looks like a normal action
+            variant={reason === 'gifted' ? 'primary' : 'danger'}
+            loading={deleting}
+            disabled={needsReason && !reason}
+            onClick={() => void remove()}
+          >
+            {reason === 'gifted' ? 'Move to archive' : 'Remove'}
+          </Button>
         </div>
       </div>
     </Modal>

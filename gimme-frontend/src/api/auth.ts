@@ -11,6 +11,10 @@ export type User = {
   emailVerified: boolean
   /** The notifications switch. On + not verified = waiting for the confirm link */
   notifyReservations: boolean
+  /** While waiting for the confirm link: no new link can be sent until then (ISO; first email + 1 resend a day) */
+  newLinkAvailableAt: string | null
+  /** While waiting: confirm links that can still be sent today */
+  newLinksLeft: number
 }
 
 export type RegisterInput = { email: string, nickname: string, password: string }
@@ -28,7 +32,7 @@ export const authApi = {
     request<{ message: string }>('/user/me', { method: 'DELETE', body: { password }, auth: true }),
   /**
    * Email notifications on / off. Turning on with an unconfirmed email sends a "confirm your email" link
-   * (sending true again resends it; 429 within a minute of the last one, the switch still stays on).
+   * (sending true again resends it; 429 once the daily limit is used, the switch still stays on).
    */
   setNotifications: (enabled: boolean) =>
     request<User>('/user/me/notifications', { method: 'PUT', body: { enabled }, auth: true }),

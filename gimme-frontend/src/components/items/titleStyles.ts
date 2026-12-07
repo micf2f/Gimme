@@ -11,6 +11,16 @@ export const wishTitleClass
     + 'forest:font-normal forest:text-base forest:uppercase forest:tracking-[0.12em] sm:forest:text-lg '
     + 'burgundy:font-elegant burgundy:text-xl burgundy:italic burgundy:font-semibold burgundy:tracking-wide sm:burgundy:text-2xl'
 
+/**
+ * The same look, smaller on narrow screens: wish names inside the photo / card grid, which has 3 columns on
+ * phones (cards ~110px wide) and tablets. Desktop sizes match wishTitleClass.
+ */
+export const wishTitleGridClass
+  = 'font-display text-sm leading-snug font-semibold break-words sm:text-base lg:text-xl '
+    + 'mono:font-normal sky:font-bold cat:font-bold pink:font-normal pink:text-[13px] sm:pink:text-base lg:pink:text-xl '
+    + 'forest:font-normal forest:text-xs forest:uppercase forest:tracking-[0.08em] sm:forest:text-sm lg:forest:text-lg lg:forest:tracking-[0.12em] '
+    + 'burgundy:font-elegant burgundy:text-base burgundy:italic burgundy:font-semibold burgundy:tracking-wide sm:burgundy:text-lg lg:burgundy:text-2xl'
+
 /** The same look, much bigger: the name at the top of the details dialog (30px phones, 36px from tablets up) */
 export const wishTitleLargeClass
   = 'font-display text-3xl leading-tight font-semibold break-words sm:text-4xl '

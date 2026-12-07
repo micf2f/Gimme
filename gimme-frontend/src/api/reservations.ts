@@ -9,6 +9,8 @@ export type ReservationResult = {
   shareSlug: string
   /** The wishlist's theme: the confirm / cancel pages are shown in it, like the email */
   theme: ThemeId
+  /** Cancel link only: the owner already got this gift, so there's nothing to cancel */
+  gifted: boolean
 }
 
 export const reservationsApi = {
@@ -23,7 +25,7 @@ export const reservationsApi = {
     }),
   /** From the confirm email link. The token works once. */
   confirm: (token: string) => request<ReservationResult>('/reservations/confirm', { method: 'POST', body: { token } }),
-  /** Read-only: which wish a cancel link is for, shown before the guest clicks. 400 = already cancelled. */
+  /** Read-only: which wish a cancel link is for, shown before the guest clicks. 400 = already cancelled, `gifted` = done. */
   cancelInfo: (token: string) => request<ReservationResult>('/reservations/cancel/info', { method: 'POST', body: { token } }),
   /** From the "reserved for you" email. The token works once. */
   cancel: (token: string) => request<ReservationResult>('/reservations/cancel', { method: 'POST', body: { token } }),
