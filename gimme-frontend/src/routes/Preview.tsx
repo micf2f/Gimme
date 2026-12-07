@@ -8,7 +8,7 @@ const steps: { icon: Icon, title: string, text: string }[] = [
   {
     icon: PlusCircleIcon,
     title: 'Collect your wishes',
-    text: 'Save anything you’d love to get: a link, a photo and a price. Up to 25 wishes in one list.',
+    text: 'Save anything you’d love to get: a link, a photo and a price. Up to 30 wishes in one list.',
   },
   {
     icon: LinkIcon,

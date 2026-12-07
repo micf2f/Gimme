@@ -56,7 +56,7 @@ export default function WishList() {
   const closeDialog = useCallback(() => setDialog(null), [])
 
   const items = state.status === 'ready' ? state.items : []
-  const limit = state.status === 'ready' ? state.limit : 25
+  const limit = state.status === 'ready' ? state.limit : 30
   const isFull = items.length >= limit
   // Look the item up on every render, so the dialog always shows the latest version after an edit/reload
   const openItem = dialog?.kind === 'item' ? items.find(item => item.id === dialog.id) : undefined

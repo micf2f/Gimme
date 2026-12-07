@@ -7,6 +7,10 @@ export type User = {
   nickname: string
   /** Saved on the account (guests see the wishlist in it); null = never picked */
   theme: ThemeId | null
+  /** Confirmed through the link sent when notifications were first turned on */
+  emailVerified: boolean
+  /** The notifications switch. On + not verified = waiting for the confirm link */
+  notifyReservations: boolean
 }
 
 export type RegisterInput = { email: string, nickname: string, password: string }
@@ -22,6 +26,15 @@ export const authApi = {
   /** 403 "Wrong password" if the password doesn't match */
   deleteMe: (password: string) =>
     request<{ message: string }>('/user/me', { method: 'DELETE', body: { password }, auth: true }),
+  /**
+   * Email notifications on / off. Turning on with an unconfirmed email sends a "confirm your email" link
+   * (sending true again resends it; 429 within a minute of the last one, the switch still stays on).
+   */
+  setNotifications: (enabled: boolean) =>
+    request<User>('/user/me/notifications', { method: 'PUT', body: { enabled }, auth: true }),
+  /** Token from the "confirm your email" link; works logged in or not */
+  verifyEmail: (token: string) =>
+    request<{ notifyReservations: boolean }>('/user/email/verify', { method: 'POST', body: { token } }),
   forgotPassword: (email: string) =>
     request<{ message: string }>('/user/password/forgot', { method: 'POST', body: { email } }),
   resetPassword: (token: string, password: string) =>

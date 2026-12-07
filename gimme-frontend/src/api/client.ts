@@ -22,7 +22,7 @@ export class ApiError extends Error {
 }
 
 type RequestOptions = {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   /** Plain values are sent as JSON; FormData as multipart (the browser sets the boundary header) */
   body?: unknown
   /** Protected endpoint: on 401 try to refresh the session once, then retry. */

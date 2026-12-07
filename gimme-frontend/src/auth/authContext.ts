@@ -11,6 +11,10 @@ export type AuthState = {
   register: (input: RegisterInput) => Promise<void>
   logout: () => Promise<void>
   updateNickname: (nickname: string) => Promise<void>
+  /** Email notifications switch (may send a "confirm your email" link, see authApi.setNotifications) */
+  setNotifications: (enabled: boolean) => Promise<void>
+  /** Reloads the user from the server (e.g. after the email was confirmed from a link); quiet on failure */
+  reloadUser: () => Promise<void>
   /** Saves the theme to the account in the background (latest choice wins; a failure keeps the local theme) */
   saveTheme: (theme: ThemeId) => void
   /** Permanently deletes the account (needs the current password), then logs out locally */

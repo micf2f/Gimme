@@ -13,6 +13,7 @@ import { useCopyToClipboard } from '../../utils/useCopyToClipboard.ts'
 import { useDismiss } from '../../utils/useDismiss.ts'
 import DeleteAccountDialog from './DeleteAccountDialog.tsx'
 import EditNicknameDialog from './EditNicknameDialog.tsx'
+import NotificationsToggle from './NotificationsToggle.tsx'
 
 type Dialog = 'nickname' | 'delete' | null
 
@@ -45,7 +46,7 @@ function MenuItem({ icon: Icon, label, onClick, tone = 'default', disabled = fal
   )
 }
 
-/** Header account button: opens a menu with share link, nickname edit, log out and delete account */
+/** Header account button: opens a menu with share link, nickname edit, email notifications, log out and delete account */
 export default function AccountMenu() {
   const { user, logout } = useAuth()
   const [open, setOpen] = useState(false)
@@ -114,7 +115,7 @@ export default function AccountMenu() {
         <div
           role='menu'
           aria-label='Account'
-          className='absolute right-0 z-30 mt-2 w-64 overflow-hidden rounded-card border border-border bg-surface p-1.5 shadow-card funny:border-2'
+          className='absolute right-0 z-30 mt-2 w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-card border border-border bg-surface p-1.5 shadow-card funny:border-2'
         >
           {/* Who is logged in. Email is read-only: changing it isn't supported by the backend yet */}
           <div className='min-w-0 px-3 pt-2 pb-3'>
@@ -134,6 +135,7 @@ export default function AccountMenu() {
             disabled={!link}
           />
           <MenuItem icon={PencilSquareIcon} label='Edit nickname' onClick={() => openDialog('nickname')} />
+          <NotificationsToggle />
           <MenuItem icon={ArrowRightStartOnRectangleIcon} label='Log out' onClick={onLogout} disabled={loggingOut} />
 
           <div className='mx-2 my-1.5 border-t border-border' />

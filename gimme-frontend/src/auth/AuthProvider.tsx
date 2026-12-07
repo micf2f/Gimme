@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { authApi, type LoginInput, type RegisterInput, type User } from '../api/auth.ts'
-import { setSessionExpiredHandler } from '../api/client.ts'
+import { ApiError, setSessionExpiredHandler } from '../api/client.ts'
 import { useAppSettings } from '../theme/settingsContext.ts'
 import type { ThemeId } from '../theme/themes.ts'
 import { AuthContext, type AuthStatus } from './authContext.ts'
@@ -56,6 +56,27 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     applyUser(await authApi.updateMe({ nickname }))
   }, [applyUser])
 
+  const setNotifications = useCallback(async (enabled: boolean) => {
+    try {
+      applyUser(await authApi.setNotifications(enabled))
+    } catch (error) {
+      // 429 "wait a minute": the switch was still saved as on, so show that
+      if (enabled && error instanceof ApiError && error.status === 429) {
+        setUser(current => current && { ...current, notifyReservations: true })
+      }
+      throw error
+    }
+  }, [applyUser])
+
+  const reloadUser = useCallback(async () => {
+    try {
+      const me = await authApi.me()
+      setUser(current => current?.id === me.id ? me : current)
+    } catch {
+      // Not logged in here, or offline: nothing to update
+    }
+  }, [])
+
   // Theme saves run one at a time and only the newest waiting choice is sent, so quick clicks
   // through the themes can't land on the server out of order
   const themeSave = useRef<{ running: boolean, next: ThemeId | null }>({ running: false, next: null })
@@ -107,8 +128,20 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
   const clearSession = useCallback(() => applyUser(null), [applyUser])
 
   const value = useMemo(
-    () => ({ status, user, login, register, logout, updateNickname, saveTheme, deleteAccount, clearSession }),
-    [status, user, login, register, logout, updateNickname, saveTheme, deleteAccount, clearSession],
+    () => ({
+      status,
+      user,
+      login,
+      register,
+      logout,
+      updateNickname,
+      setNotifications,
+      reloadUser,
+      saveTheme,
+      deleteAccount,
+      clearSession,
+    }),
+    [status, user, login, register, logout, updateNickname, setNotifications, reloadUser, saveTheme, deleteAccount, clearSession],
   )
 
   return <AuthContext value={value}>{children}</AuthContext>

@@ -7,6 +7,7 @@ import Login from './routes/Login.tsx'
 import Register from './routes/Register.tsx'
 import ForgotPassword from './routes/ForgotPassword.tsx'
 import ResetPassword from './routes/ResetPassword.tsx'
+import VerifyEmail from './routes/VerifyEmail.tsx'
 import ErrorPage from './routes/ErrorPage.tsx'
 import SharedWishList from './routes/SharedWishList.tsx'
 import { CancelReservation, ConfirmReservation } from './routes/ReservationLink.tsx'
@@ -37,6 +38,8 @@ function App() {
 
           {/* Opened from the reset email, works logged in or not */}
           <Route path='reset-password' element={<ResetPassword />} />
+          {/* From the "confirm your email" email (email notifications), logged in or not */}
+          <Route path='verify-email' element={<VerifyEmail />} />
           {/* Any unknown address: themed 404 page (logged in or not) */}
           <Route path='*' element={<ErrorPage code={404} />} />
         </Route>
