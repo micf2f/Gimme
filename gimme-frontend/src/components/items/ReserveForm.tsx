@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useTranslation } from 'react-i18next'
 import { EnvelopeIcon } from '@heroicons/react/24/solid'
@@ -33,6 +33,36 @@ function storeEmail(email: string) {
   }
 }
 
+// Links this device already sent ("wish id|email" → sent at, ms). The server keeps one link per wish AND email, so the
+// form offers "Get a new link" (it replaces the old one) only for the same wish + email, switching as the guest types.
+// Forgotten after 24 h, when the link expires.
+const SENT_KEY = 'gimme:sentLinks'
+const LINK_LIFETIME_MS = 24 * 60 * 60 * 1000
+
+function readSentLinks(): Record<string, number> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(SENT_KEY) ?? '{}')
+    if (!parsed || typeof parsed !== 'object') return {}
+    const now = Date.now()
+    return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, number] =>
+      typeof entry[1] === 'number' && now - entry[1] < LINK_LIFETIME_MS))
+  } catch {
+    return {}
+  }
+}
+
+/** Same normalising as the server (trim + lowercase), so " Anna@Mail.com" counts as the same email */
+const sentKey = (itemId: string, email: string) => `${itemId}|${email.trim().toLowerCase()}`
+
+function storeLinkSent(itemId: string, email: string) {
+  try {
+    // readSentLinks drops the expired ones, so the list never grows
+    localStorage.setItem(SENT_KEY, JSON.stringify({ ...readSentLinks(), [sentKey(itemId, email)]: Date.now() }))
+  } catch {
+    // storage unavailable: the button just says "Send confirmation link"
+  }
+}
+
 type Props = {
   slug: string
   item: Item
@@ -47,8 +77,8 @@ type Props = {
 function WishSummary({ item }: { item: Item }) {
   return (
     <div className='flex items-center gap-3 rounded-card border border-border bg-surface p-2.5 shadow-card sm:gap-4 funny:border-2'>
-      {/* The tinted photo slot stands out on the plain card; a photo-less wish gets a bigger theme icon here */}
-      <div className='size-16 shrink-0 overflow-hidden rounded-control sm:size-20 [&_svg]:size-7 sm:[&_svg]:size-8'>
+      {/* The tinted photo slot stands out on the plain card (a photo-less wish shows the theme's picture) */}
+      <div className='size-16 shrink-0 overflow-hidden rounded-control sm:size-20 [&_.placeholder-art]:w-3/4'>
         <WishPhoto item={item} className='size-full' />
       </div>
       <div className='flex min-w-0 flex-col gap-0.5'>
@@ -62,17 +92,22 @@ function WishSummary({ item }: { item: Item }) {
 export default function ReserveForm({ slug, item, onBack, onClose, onStale }: Props) {
   const { t } = useTranslation()
   const [sentTo, setSentTo] = useState<string | null>(null)
+  // Read once when the form opens; the button then follows the typed email (see SENT_KEY)
+  const [sentLinks] = useState(readSentLinks)
 
-  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
+  const { register, handleSubmit, setError, control, formState: { errors, isSubmitting } } = useForm({
     ...formOptions,
     resolver: zodResolver(reserveSchema),
     defaultValues: { email: readEmail() } satisfies ReserveValues,
   })
 
+  const sentBefore = sentKey(item.id, useWatch({ control, name: 'email' })) in sentLinks
+
   const onSubmit = handleSubmit(async ({ email }) => {
     try {
       await reservationsApi.request(slug, item.id, email)
       storeEmail(email)
+      storeLinkSent(item.id, email)
       setSentTo(email)
     } catch (error) {
       applyServerError(error, setError, ['email'])
@@ -116,6 +151,9 @@ export default function ReserveForm({ slug, item, onBack, onClose, onStale }: Pr
           </li>
         ))}
       </ul>
+      {sentBefore && (
+        <p className='rounded-control bg-surface-2 px-3 py-2 text-xs text-text sm:text-sm'>{t('reserve.alreadySent')}</p>
+      )}
       <TextField
         label={t('reserve.yourEmail')}
         type='email'
@@ -127,7 +165,7 @@ export default function ReserveForm({ slug, item, onBack, onClose, onStale }: Pr
       />
       <div className='flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
         <Button type='button' variant='secondary' onClick={onBack}>{t('common.back')}</Button>
-        <Button type='submit' loading={isSubmitting}>{t('reserve.submit')}</Button>
+        <Button type='submit' loading={isSubmitting}>{t(sentBefore ? 'reserve.newLink' : 'reserve.submit')}</Button>
       </div>
     </form>
   )

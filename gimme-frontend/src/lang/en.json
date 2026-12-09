@@ -343,6 +343,8 @@
     },
     "yourEmail": "Your email",
     "submit": "Send confirmation link",
+    "newLink": "Get a new link",
+    "alreadySent": "We already sent a confirmation link for this wish to this email. A new one will replace it.",
     "sentTo": "We sent a link to <email>{{email}}</email>.",
     "sentText": "Open it to confirm the reservation. It works for 24 hours. Until you confirm, someone else can still reserve this gift.",
     "spam": "No email? Check the spam folder."
