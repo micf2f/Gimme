@@ -1,11 +1,11 @@
-import type { CSSProperties, Ref } from 'react'
+import type { CSSProperties, ReactNode, Ref } from 'react'
 import type { DraggableSyntheticListeners } from '@dnd-kit/core'
 import { useTranslation } from 'react-i18next'
 import { displayAspect, formatPrice, hostname, itemImageSrc, type Item } from '../api/items.ts'
 import { useAppSettings } from '../theme/settingsContext.ts'
 import { wishTitleClass, wishTitleGridClass } from './items/titleStyles.ts'
 import { ReservedBadge, ReservedNote } from './ReservedMark.tsx'
-import type { ViewId } from '../theme/themes.ts'
+import type { ThemeId, ViewId } from '../theme/themes.ts'
 
 type Props = {
   item: Item
@@ -41,27 +41,35 @@ export const cardBase
     + 'neon:hover:border-cyan-400/60 strict:hover:border-muted/60 hover:-translate-y-0.5 '
     + 'forest:border-transparent burgundy:hover:border-gold/60'
 
+/** Themes whose "reserved" badge sits in the middle of the photo (the others use a corner) */
+const CENTRED_BADGE_THEMES: ThemeId[] = ['pink', 'funny', 'strict', 'neon', 'sky', 'cat']
+const centredBadge = (theme: ThemeId) => CENTRED_BADGE_THEMES.includes(theme)
+
 /**
  * The item's photo, or the theme icon (Kitty: the cat's head) on a soft background when there is none (per-theme placeholders come later).
  * `showTitle`: the photo-only view has no caption, so a photo-less wish writes its name under the icon, both centred.
+ * `badge`: shown UNDER the icon (and the name), in its own strip, so a centred "reserved" badge never covers them
+ *   (user's choice); photos ignore it.
  */
-export function WishPhoto({ item, className = '', showTitle = false }: { item: Item, className?: string, showTitle?: boolean }) {
+export function WishPhoto({ item, className = '', showTitle = false, badge }: { item: Item, className?: string, showTitle?: boolean, badge?: ReactNode }) {
   const { theme, themeDef } = useAppSettings()
   const src = itemImageSrc(item)
   const PlaceholderIcon = themeDef.icons.theme
 
   if (!src) {
     return (
-      <div className={`flex flex-col items-center justify-center bg-surface-2 px-1.5 sm:px-3 lg:px-4 ${className}`} aria-hidden='true'>
+      <div className={`wish-placeholder flex flex-col items-center justify-center bg-surface-2 px-1.5 sm:px-3 lg:px-4 ${className}`} aria-hidden='true'>
         {theme === 'cat'
           // Kitty: the cat's head instead of the theme icon
-          ? <span className='kitty-head block aspect-[112/98] w-2/5 max-w-28' />
-          : <PlaceholderIcon className='size-1/4 max-h-16 max-w-16 text-accent/40 burgundy:text-gold/40' />}
+          ? <span className='kitty-head placeholder-icon block aspect-[112/98] w-2/5 max-w-28' />
+          : <PlaceholderIcon className='placeholder-icon size-1/4 max-h-16 max-w-16 text-accent/40 burgundy:text-gold/40' />}
         {showTitle && (
-          <p className={`wish-placeholder-title title-fit line-clamp-3 w-full text-center text-text ${wishTitleGridClass}`}>
+          <p className={`wish-placeholder-title title-fit w-full text-center text-text ${badge ? 'line-clamp-2' : 'line-clamp-3'} ${wishTitleGridClass}`}>
             {item.title}
           </p>
         )}
+        {/* A strip as wide as the tile (cancels the padding) that the badge centres in, like it does on a photo */}
+        {badge && <div className='placeholder-badge relative -mx-1.5 h-10 shrink-0 self-stretch sm:-mx-3 sm:h-12 lg:-mx-4'>{badge}</div>}
       </div>
     )
   }
@@ -94,10 +102,14 @@ function OpenButton({ item, onOpen }: { item: Item, onOpen: Props['onOpen'] }) {
 
 export default function WishItem({ item, view, onOpen, style, measureRef, dragListeners, dragging = false }: Props) {
   const { t } = useTranslation()
-  const { themeDef } = useAppSettings()
+  const { theme, themeDef } = useAppSettings()
   const { link: LinkIcon, price: PriceIcon } = themeDef.icons
   // Photo and card views keep each photo's proportions; no photo → square placeholder
   const aspect = displayAspect(item)
+  // Photo-less tile + a centred-badge theme: the badge goes in the placeholder, under its icon (and name)
+  const badgeInPlaceholder = item.isReserved && centredBadge(theme) && !itemImageSrc(item)
+  const placeholderBadge = badgeInPlaceholder ? <ReservedBadge /> : undefined
+  const overPhotoBadge = item.isReserved && !badgeInPlaceholder ? <ReservedBadge /> : null
   const drag = dragListeners
     ? {
         ...dragListeners,
@@ -120,8 +132,9 @@ export default function WishItem({ item, view, onOpen, style, measureRef, dragLi
         {...drag}
       >
         <div style={{ aspectRatio: `1 / ${aspect}` }} className='wish-photo relative overflow-hidden'>
-          <WishPhoto item={item} className='h-full' showTitle />
-          {item.isReserved && <ReservedBadge />}
+          {/* No photo: a centred badge goes under the icon and the name instead of over them */}
+          <WishPhoto item={item} className='h-full' showTitle badge={placeholderBadge} />
+          {overPhotoBadge}
         </div>
         <OpenButton item={item} onOpen={onOpen} />
       </article>
@@ -140,8 +153,9 @@ export default function WishItem({ item, view, onOpen, style, measureRef, dragLi
         {...drag}
       >
         <div style={{ aspectRatio: `1 / ${aspect}` }} className='wish-photo relative overflow-hidden'>
-          <WishPhoto item={item} className='h-full' />
-          {item.isReserved && <ReservedBadge />}
+          {/* No photo: a centred badge goes under the icon instead of over it */}
+          <WishPhoto item={item} className='h-full' badge={placeholderBadge} />
+          {overPhotoBadge}
         </div>
         <div className='wish-body px-2 py-1.5 sm:px-3 sm:py-2 lg:px-4 lg:py-3'>
           <h3 className={`title-fit line-clamp-2 ${wishTitleGridClass}`}>
@@ -166,8 +180,9 @@ export default function WishItem({ item, view, onOpen, style, measureRef, dragLi
   return (
     <article data-view='list' data-reserved={item.isReserved || undefined} className={`${cardBase} flex items-stretch hover:translate-y-0 funny:odd:rotate-0 funny:even:rotate-0 mono:border-b-neutral-400 mono:pb-3 mono:hover:border-b-accent sm:mono:pb-4`}>
       <div className='wish-photo relative aspect-square w-24 shrink-0 overflow-hidden sm:w-40 lg:w-48'>
-        <WishPhoto item={item} className='h-full' />
-        {item.isReserved && <ReservedBadge />}
+        {/* No photo: a centred badge goes under the icon instead of over it */}
+        <WishPhoto item={item} className='h-full' badge={placeholderBadge} />
+        {overPhotoBadge}
       </div>
       <div className='wish-body flex min-w-0 flex-1 flex-col justify-start gap-1.5 p-3 sm:gap-2 sm:p-5'>
         <h3 className={`title-fit line-clamp-2 ${wishTitleClass}`}>

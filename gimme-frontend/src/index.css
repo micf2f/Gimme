@@ -554,9 +554,17 @@
   z-index: 3;
   pointer-events: none;
 }
-/* Every theme: reserved photos turn black and white and darker */
+/* Every theme: reserved photos turn black and white (not darkened: user's choice); a photo-less wish's icon
+   and tile too (the tile's own colour with its chroma removed, same lightness), but not the badge in it,
+   which keeps the theme's colours */
+.wish-card[data-reserved] .placeholder-icon {
+  filter: grayscale(1);
+}
+.wish-card[data-reserved] .wish-placeholder {
+  background-color: oklch(from var(--color-surface-2) l 0 h);
+}
 .wish-card[data-reserved] .wish-photo img {
-  filter: grayscale(1) brightness(0.65);
+  filter: grayscale(1);
   transition: filter 0.3s ease, transform 0.3s ease;
 }
 .reserved-note {
@@ -639,6 +647,14 @@
 /* Kitty — charcoal "Claimed" tag (her black fur) with a white paw print, centred on the photo */
 [data-theme='cat'] .reserved-badge { left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 6px; white-space: nowrap; background: #2f2a28; color: #fffaf2; font: 700 13px var(--font-display); padding: 7px 13px 7px 10px; border-radius: var(--radius-control); box-shadow: 0 8px 18px -8px rgb(0 0 0 / 0.7); }
 [data-theme='cat'] .reserved-badge svg { width: 16px; height: 16px; flex: none; }
+
+/* Photo-less wish: a centred badge goes in a strip UNDER the icon (and the name in the photo view)
+   (.placeholder-badge, WishItem.tsx), so it never covers them. The tilted ones (Rose's marker, Confetti's
+   full-width banner) are centred in the strip, a little taller for Confetti so its ends don't touch the name. */
+[data-theme='pink'] .placeholder-badge { height: 3.25rem; }
+[data-theme='pink'] .placeholder-badge .reserved-badge { top: 50%; translate: 0 -55%; }
+[data-theme='funny'] .placeholder-badge { height: 3.75rem; }
+[data-theme='funny'] .placeholder-badge .reserved-badge { top: 50%; translate: 0 -50%; }
 [data-theme='cat'] .reserved-note { color: var(--color-accent); }
 
 /* List view uses the same badge sizes as the cards. Only on phones (list photo just 96px wide)
