@@ -1,35 +1,38 @@
-import { c, escapeHtml, plainText, renderEmail } from './layout.js'
+import type { LanguageId } from '../../config/languages.js'
+import { emailTexts, toHtml } from '../texts/index.js'
+import { c, plainText, renderEmail } from './layout.js'
 
 type Input = {
   nickname: string
   link: string
-  /** e.g. "1 hour" */
-  validFor: string
 }
 
-/** Password reset email: the style reference for all Gimme emails (see layout.ts) */
-export function passwordResetEmail({ nickname, link, validFor }: Input) {
-  const subject = 'Reset your Gimme password'
+/** Password reset email (1-hour link): the style reference for all Gimme emails (see layout.ts) */
+export function passwordResetEmail(language: LanguageId, { nickname, link }: Input) {
+  const t = emailTexts(language)
+  const m = t.passwordReset
+  const validFor = t.oneHour
 
   const text = plainText([
-    `Hi ${nickname},`,
+    t.hi(nickname),
     '',
-    'We got a request to reset the password for your Gimme account.',
-    `Open this link to set a new one (valid for ${validFor}):`,
+    ...m.text(validFor),
     link,
     '',
-    'If you didn\'t ask for this, you can safely ignore this email. Your password won\'t change.',
-  ])
+    m.textIgnore,
+  ], t.tagline)
 
   const html = renderEmail({
-    subject,
-    preview: `Set a new password for your Gimme account. The link is valid for ${validFor}.`,
-    heading: 'Forgot your password?',
-    intro: `Hi ${escapeHtml(nickname)}, no worries, it happens.<br>Tap the button below to choose a new password.`,
-    button: { label: 'Set a new password', href: link },
-    note: `The link works once and is valid for <strong style="color:${c.text};">${validFor}</strong>.`,
-    footer: 'If you didn\'t ask for a new password, just ignore this email.<br>Your current password stays the same.',
+    language,
+    tagline: t.tagline,
+    subject: m.subject,
+    preview: m.preview(validFor),
+    heading: toHtml(m.heading),
+    intro: toHtml(m.intro(nickname)),
+    button: { label: m.button, href: link },
+    note: toHtml(t.linkNote(validFor), c.text),
+    footer: toHtml(m.footer),
   })
 
-  return { subject, text, html }
+  return { subject: m.subject, text, html }
 }

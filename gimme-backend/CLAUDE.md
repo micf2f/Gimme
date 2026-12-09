@@ -41,9 +41,9 @@ TypeScript, Express 5 + Mongoose, ES modules (`module: NodeNext` — relative im
 Requests go `routes/` → `controllers/` → `services/` → `models/`. Request bodies are validated in routes with `validateBody(schema)` (`src/middleware/validate.ts`, schemas in `src/validation/`).
 
 ### Errors
-- Services throw `new AppError(status, message)` (`src/errors/AppError.ts`). Controllers don't catch — Express 5 forwards async errors to `src/middleware/errorHandler.ts`.
+- Services throw `new AppError(status, code, message, params?)` (`src/errors/AppError.ts`): `code` is a stable id the frontend translates (`errors.<code>` in `gimme-frontend/src/lang/*.json`, add it to all three), `message` is English for logs/fallback, `params` fill numbers into the text. Zod messages are codes too (field → codes). Controllers don't catch — Express 5 forwards async errors to `src/middleware/errorHandler.ts`.
 - `errorHandler` maps: `AppError` → its status; `ZodError` → 400 with `errors` (field → messages); Mongo duplicate key → 409; `CastError` → 404; else 500.
-- Responses: `{ data: ... }` on success, `{ message: ... }` on error.
+- Responses: `{ data: ... }` on success, `{ code, message, params?, errors? }` on error.
 
 ### Auth
 - Access JWT (15 min, cookie `gimme_access`) + random refresh token (30 days, cookie `gimme_refresh`, path `/user`). Both httpOnly, sameSite lax.
@@ -59,7 +59,7 @@ Requests go `routes/` → `controllers/` → `services/` → `models/`. Request 
 - `POST /user/refresh`, `POST /user/logout`
 - `POST /user/password/forgot` `{ email }` → emails `${CLIENT_URL}/reset-password?token=...`
 - `POST /user/password/reset` `{ token, password }`
-- `GET /user/me`, `PATCH /user/me` `{ nickname?, theme? }` (at least one), `DELETE /user/me` `{ password }` (requireUser; wrong password → 403)
+- `GET /user/me`, `PATCH /user/me` `{ nickname?, theme?, language? }` (at least one), `DELETE /user/me` `{ password }` (requireUser; wrong password → 403)
 - `PUT /user/me/notifications` `{ enabled }` (requireUser). Sign-up never needs a confirmed email; notifications do. Unconfirmed + on → saves `notifyReservations: true` and emails `${CLIENT_URL}/verify-email?token=...` (24 h, newest only; first email + 2 resends per 24 h per account via `takeLinkEmailSlot` on `user.emailVerifySends` → 429, DTO `newLinkAvailableAt`). `POST /user/email/verify` `{ token }` (public, 30/15 min/IP) sets `emailVerifiedAt`. Owner emails go out only when `notifyReservations && emailVerifiedAt` (`reservationService.notifyOwner`, after confirm and cancel; never says who).
 
 ### Routes (`/wishlist`)
@@ -88,6 +88,7 @@ Requests go `routes/` → `controllers/` → `services/` → `models/`. Request 
 
 ### Data
 - `users` — email (unique, lowercase; the only login identifier), nickname, passwordHash, theme, emailVerifiedAt, notifyReservations
+  - `language` — `'en' | 'ru' | 'uk'` (`src/config/languages.ts`), default 'en', picked at sign-up. ALL emails about a wishlist (owner's and guests') use the OWNER's language: `languageOf(user.language)` (lean queries skip defaults). Email wording lives in `src/mail/texts/{en,ru,uk}.ts` (`EmailTexts = typeof en`; "\n" = line break, `**x**` = bold via `toHtml`); prices use `formatPrice(price, language)`. RU/UK texts: polite «вы/ви», gender-neutral (no past-tense verbs with a nickname as subject).
   - `theme` — one of `THEMES` (`src/config/themes.ts`, keep in sync with the frontend's `src/theme/themes.ts`) or null = never picked. Guests see `theme ?? DEFAULT_THEME`. The view (photo/card/list) is deliberately not stored: it's per device.
   - `nickname` is a display name only ("Anna Meow's wishlist"): free format (spaces, any case, emoji), **not unique**, 2–30 chars after trimming and collapsing whitespace. Never look users up by nickname — guests reach a wishlist only through its share link.
 - `wishlists` — ownerId (indexed, not unique: multiple lists planned), title, shareSlug (unique nanoid), itemCount. One is created on register via `wishlistService.createDefaultWishlist`.

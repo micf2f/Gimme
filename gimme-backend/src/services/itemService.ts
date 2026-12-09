@@ -46,12 +46,12 @@ export const toItemDto = (item: ItemDoc): ItemDto => ({
   updatedAt: item.updatedAt.toISOString(),
 })
 
-const notFound = () => new AppError(404, 'Item not found')
+const notFound = () => new AppError(404, 'wishNotFound', 'Item not found')
 
 /** A write whose lock filter matched nothing: a guest reserved the wish meanwhile (409), or it's gone (404) */
 const notFoundOrJustReserved = async (ownerId: string, itemId: string) => {
   if (await Item.exists({ _id: itemId, ownerId, archivedAt: null })) {
-    return new AppError(409, 'A guest has just reserved this wish. Reload the page and try again')
+    return new AppError(409, 'wishJustReserved', 'A guest has just reserved this wish. Reload the page and try again')
   }
   return notFound()
 }
@@ -95,7 +95,7 @@ export const reorderItems = async (ownerId: string, { ids }: ReorderItemsInput) 
   const current = await Item.find({ wishlistId: wishlist._id, archivedAt: null }).select('_id').lean()
   const known = new Set(current.map(item => item._id.toString()))
   if (ids.length !== known.size || new Set(ids).size !== ids.length || !ids.every(id => known.has(id))) {
-    throw new AppError(409, 'Your list has changed meanwhile. Reload the page and try again')
+    throw new AppError(409, 'listChanged', 'Your list has changed meanwhile. Reload the page and try again')
   }
   await Item.bulkWrite(ids.map((id, index) => ({
     updateOne: {
@@ -119,7 +119,7 @@ export const createItem = async (ownerId: string, input: CreateItemInput, file?:
     { $inc: { itemCount: 1 } },
   )
   if (slot.modifiedCount === 0) {
-    throw new AppError(409, `A wishlist can have at most ${ITEMS_PER_WISHLIST} items`)
+    throw new AppError(409, 'wishLimit', `A wishlist can have at most ${ITEMS_PER_WISHLIST} items`, { max: ITEMS_PER_WISHLIST })
   }
 
   let image: SavedImage | null = null
@@ -168,10 +168,10 @@ export const updateItem = async (
   const urlChanges = input.url !== undefined && !same(input.url, current.url)
   // Fail fast, before downloading/processing a photo for nothing
   if (current.reservation && titleChanges) {
-    throw new AppError(409, 'The name of a reserved wish can’t be changed')
+    throw new AppError(409, 'reservedNameLocked', 'The name of a reserved wish can’t be changed')
   }
   if (current.reservation && urlChanges && current.url) {
-    throw new AppError(409, 'The link of a reserved wish can’t be changed. Add an alternative link instead')
+    throw new AppError(409, 'reservedLinkLocked', 'The link of a reserved wish can’t be changed. Add an alternative link instead')
   }
 
   const changes: Record<string, unknown> = {}
@@ -255,7 +255,7 @@ export const deleteItem = async (ownerId: string, itemId: string, { reason }: De
   const deleted = await Item.findOneAndDelete(reason ? active : { ...active, reservation: null }).lean<ItemDoc>()
   if (!deleted) {
     if (!reason && await Item.exists(active)) {
-      throw new AppError(409, 'This wish is reserved by a guest. Choose why you’re removing it')
+      throw new AppError(409, 'removeReasonRequired', 'This wish is reserved by a guest. Choose why you’re removing it')
     }
     throw notFound()
   }

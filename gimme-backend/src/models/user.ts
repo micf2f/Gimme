@@ -1,4 +1,5 @@
 import mongoose, { type InferSchemaType } from 'mongoose'
+import { DEFAULT_LANGUAGE, LANGUAGES } from '../config/languages.js'
 import { THEMES } from '../config/themes.js'
 
 const userSchema = new mongoose.Schema({
@@ -28,6 +29,13 @@ const userSchema = new mongoose.Schema({
     type: String,
     enum: THEMES,
     default: null,
+  },
+  // The app's and the emails' language for this owner, and for guests on their wishlist (share page, guest
+  // emails). Accounts from before languages have no field: read it with languageOf() (→ DEFAULT_LANGUAGE).
+  language: {
+    type: String,
+    enum: LANGUAGES,
+    default: DEFAULT_LANGUAGE,
   },
   // Set when the owner clicks the link from the "confirm your email" email. Sign-up doesn't need it;
   // only email notifications do.

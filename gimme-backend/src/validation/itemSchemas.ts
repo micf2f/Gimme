@@ -1,10 +1,12 @@
 import { z } from 'zod'
+
+// Messages are CODES (the frontend translates them, see errorHandler)
 import { CURRENCIES, ITEM_NOTE_MAX, ITEMS_PER_WISHLIST, ITEM_TITLE_MAX, PRICE_AMOUNT_MAX, URL_MAX } from '../config/limits.js'
 
 const title = z.string()
   .trim()
   .transform(value => value.replace(/\s+/g, ' '))
-  .pipe(z.string().min(1, 'Title is required').max(ITEM_TITLE_MAX, `Title must be at most ${ITEM_TITLE_MAX} characters`))
+  .pipe(z.string().min(1, 'titleRequired').max(ITEM_TITLE_MAX, 'titleTooLong'))
 
 /**
  * Only http(s): these links end up as <a href> on the guest page, so `javascript:` & co. must never get in.
@@ -12,25 +14,25 @@ const title = z.string()
  */
 const webUrl = z.string()
   .trim()
-  .max(URL_MAX, `Link must be at most ${URL_MAX} characters`)
+  .max(URL_MAX, 'linkTooLong')
   .transform(value => value || null)
-  .pipe(z.url({ protocol: /^https?$/, error: 'Enter a valid http(s) link' }).nullable())
+  .pipe(z.url({ protocol: /^https?$/, error: 'linkInvalid' }).nullable())
 
 const note = z.string()
   .trim()
-  .max(ITEM_NOTE_MAX, `Note must be at most ${ITEM_NOTE_MAX} characters`)
+  .max(ITEM_NOTE_MAX, 'noteTooLong')
   .transform(value => value || null)
 
 // Amount in minor units (cents). The frontend converts "12.99" + USD into { amount: 1299, currency: 'USD' }.
 const price = z.object({
   amount: z.number()
-    .int('Price must be a whole number of cents')
-    .min(0, 'Price can\'t be negative')
-    .max(PRICE_AMOUNT_MAX, 'Price is too large'),
+    .int('priceInvalid')
+    .min(0, 'priceNegative')
+    .max(PRICE_AMOUNT_MAX, 'priceTooLarge'),
   currency: z.string()
     .trim()
     .toUpperCase()
-    .refine(value => CURRENCIES.has(value), 'Unknown currency'),
+    .refine(value => CURRENCIES.has(value), 'unknownCurrency'),
 })
 
 /**
@@ -68,7 +70,7 @@ export const updateItemSchema = z.object({
  * gifted = moves to the archive, the guest isn't emailed; changed_mind = deleted, the guest gets an email.
  */
 export const deleteItemSchema = z.object({
-  reason: z.enum(['gifted', 'changed_mind'], 'Choose why you’re removing this wish').optional(),
+  reason: z.enum(['gifted', 'changed_mind'], 'removeReasonRequired').optional(),
 })
 
 export type CreateItemInput = z.infer<typeof createItemSchema>
@@ -77,8 +79,8 @@ export type DeleteItemInput = z.infer<typeof deleteItemSchema>
 
 // PUT /wishlist/me/items/order: the whole list of active wish ids in the new order
 export const reorderItemsSchema = z.object({
-  ids: z.array(z.string().regex(/^[a-f\d]{24}$/i, 'Invalid wish id'), 'ids must be a list of wish ids')
-    .max(ITEMS_PER_WISHLIST, `A wishlist can have at most ${ITEMS_PER_WISHLIST} items`),
+  ids: z.array(z.string().regex(/^[a-f\d]{24}$/i, 'invalidRequest'), 'invalidRequest')
+    .max(ITEMS_PER_WISHLIST, 'wishLimit'),
 })
 
 export type ReorderItemsInput = z.infer<typeof reorderItemsSchema>

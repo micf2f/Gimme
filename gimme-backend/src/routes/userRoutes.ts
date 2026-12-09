@@ -13,6 +13,7 @@ import {
   updateMe,
   verifyEmail,
 } from '../controllers/userController.js'
+import { tooManyRequests } from '../middleware/errorHandler.js'
 import { requireUser } from '../middleware/requireUser.js'
 import { validateBody } from '../middleware/validate.js'
 import {
@@ -34,7 +35,7 @@ const forgotPasswordLimiter = rateLimit({
   limit: 5,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: { message: 'Too many requests, try again later' },
+  message: tooManyRequests,
 })
 
 // Guesses at email-confirm tokens
@@ -43,7 +44,7 @@ const verifyEmailLimiter = rateLimit({
   limit: 30,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: { message: 'Too many requests, try again later' },
+  message: tooManyRequests,
 })
 
 // Public

@@ -1,6 +1,7 @@
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { cancelReservation, confirmReservation, describeCancelLink } from '../controllers/reservationController.js'
+import { tooManyRequests } from '../middleware/errorHandler.js'
 import { validateBody } from '../middleware/validate.js'
 import { reservationTokenSchema } from '../validation/reservationSchemas.js'
 
@@ -12,7 +13,7 @@ const tokenLimiter = rateLimit({
   limit: 30,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: { message: 'Too many requests, try again later' },
+  message: tooManyRequests,
 })
 
 // POST, not GET: mail scanners open links in emails, the frontend page sends these

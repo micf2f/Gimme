@@ -30,7 +30,7 @@ app.use('/share', shareRoutes)
 app.use('/reservations', reservationRoutes)
 
 app.use((_req, res) => {
-  res.status(404).json({ message: 'Not found' })
+  res.status(404).json({ code: 'notFound', message: 'Not found' })
 })
 
 app.use(errorHandler)

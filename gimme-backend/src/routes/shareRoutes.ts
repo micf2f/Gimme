@@ -2,6 +2,7 @@ import express from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { requestReservation } from '../controllers/reservationController.js'
 import { getSharedWishlist } from '../controllers/shareController.js'
+import { tooManyRequests } from '../middleware/errorHandler.js'
 import { optionalUser } from '../middleware/optionalUser.js'
 import { validateBody } from '../middleware/validate.js'
 import { reserveSchema } from '../validation/reservationSchemas.js'
@@ -14,7 +15,7 @@ const shareLimiter = rateLimit({
   limit: 60,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: { message: 'Too many requests, try again later' },
+  message: tooManyRequests,
 })
 
 // Each request sends an email: keeps one person from flooding someone's inbox
@@ -23,7 +24,7 @@ const reserveLimiter = rateLimit({
   limit: 10,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  message: { message: 'Too many reservation requests, try again later' },
+  message: tooManyRequests,
 })
 
 // Public: guests reach a wishlist only through its share link

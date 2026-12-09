@@ -7,7 +7,7 @@ export const requireUser: RequestHandler = (req, _res, next) => {
   const userId = typeof token === 'string' ? verifyAccessToken(token) : null
 
   if (!userId) {
-    throw new AppError(401, 'Not authenticated')
+    throw new AppError(401, 'notAuthenticated', 'Not authenticated')
   }
 
   req.user = { id: userId }

@@ -31,7 +31,7 @@ const processImage = async (input: Buffer) => {
       .toBuffer({ resolveWithObject: true })
     return { data, width: info.width, height: info.height }
   } catch {
-    throw new AppError(400, 'This file is not a supported image (use JPG, PNG, WebP, GIF or AVIF)')
+    throw new AppError(400, 'unsupportedImage', 'This file is not a supported image (use JPG, PNG, WebP, GIF or AVIF)')
   }
 }
 
@@ -75,7 +75,8 @@ const isBlockedIp = (address: string): boolean => {
   return blockedRanges.check(address, net.isIPv6(address) ? 'ipv6' : 'ipv4')
 }
 
-const linkError = (message = 'Couldn\'t download the image from this link') => new AppError(400, message)
+const linkError = (code = 'imageDownloadFailed', message = 'Couldn\'t download the image from this link') =>
+  new AppError(400, code, message)
 
 /** DNS lookup used by http(s).get: refuses to connect if the name resolves to a private/internal address */
 const safeLookup = ((hostname: string, options: dns.LookupOptions, callback: (...args: unknown[]) => void) => {
@@ -85,7 +86,7 @@ const safeLookup = ((hostname: string, options: dns.LookupOptions, callback: (..
       return
     }
     if (addresses.length === 0 || addresses.some(entry => isBlockedIp(entry.address))) {
-      callback(linkError('This link points to a private address'))
+      callback(linkError('imagePrivateAddress', 'This link points to a private address'))
       return
     }
     if (options.all) {
@@ -102,7 +103,7 @@ const requestOnce = (url: URL, signal: AbortSignal): Promise<Fetched> => new Pro
   // Node skips `lookup` for literal IPs, so check those here
   const host = url.hostname.replace(/^\[|\]$/g, '')
   if (net.isIP(host) && isBlockedIp(host)) {
-    reject(linkError('This link points to a private address'))
+    reject(linkError('imagePrivateAddress', 'This link points to a private address'))
     return
   }
 
@@ -134,7 +135,7 @@ const requestOnce = (url: URL, signal: AbortSignal): Promise<Fetched> => new Pro
     const declaredLength = Number(response.headers['content-length'])
     if (declaredLength > IMAGE_MAX_BYTES) {
       response.destroy()
-      reject(linkError('The image is too large (max 5 MB)'))
+      reject(linkError('imageTooLarge', 'The image is too large (max 5 MB)'))
       return
     }
 
@@ -144,7 +145,7 @@ const requestOnce = (url: URL, signal: AbortSignal): Promise<Fetched> => new Pro
       received += chunk.length
       if (received > IMAGE_MAX_BYTES) {
         response.destroy()
-        reject(linkError('The image is too large (max 5 MB)'))
+        reject(linkError('imageTooLarge', 'The image is too large (max 5 MB)'))
         return
       }
       chunks.push(chunk)
@@ -178,7 +179,7 @@ const downloadImage = async (rawUrl: string): Promise<Buffer> => {
         throw linkError()
       }
       if (result.contentType.startsWith('text/html')) {
-        throw linkError('This link opens a web page, not an image. Right-click the photo → "Copy image address", or paste a screenshot')
+        throw linkError('imageLinkIsPage', 'This link opens a web page, not an image. Right-click the photo → "Copy image address", or paste a screenshot')
       }
       return result.body
     }
@@ -210,7 +211,7 @@ export const saveImage = async (ownerId: Types.ObjectId | string, source: ImageS
 export const getImage = async (id: string) => {
   const image = await Image.findById(id).select('contentType data').lean()
   if (!image) {
-    throw new AppError(404, 'Image not found')
+    throw new AppError(404, 'imageNotFound', 'Image not found')
   }
   return { contentType: image.contentType, data: Buffer.from(image.data.buffer) }
 }

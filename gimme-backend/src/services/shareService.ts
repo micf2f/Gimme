@@ -1,3 +1,4 @@
+import { type LanguageId, languageOf } from '../config/languages.js'
 import { DEFAULT_THEME, type ThemeId } from '../config/themes.js'
 import { AppError } from '../errors/AppError.js'
 import { Item, type ItemDoc, LIST_ORDER } from '../models/item.js'
@@ -11,13 +12,15 @@ export type SharedWishlistDto = {
   ownerNickname: string
   /** The owner's theme: guests can't change it */
   theme: ThemeId
+  /** The owner's language: guests see the wishlist in it */
+  language: LanguageId
   items: ItemDto[]
 }
 
 // nanoid alphabet; anything else can't be a share slug, so skip the DB lookup
 const SLUG_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
 
-const notFound = () => new AppError(404, 'Wishlist not found')
+const notFound = () => new AppError(404, 'wishlistNotFound', 'Wishlist not found')
 
 /** The wishlist behind a share link, or 404 */
 export const findWishlistBySlug = async (slug: string) => {
@@ -36,7 +39,7 @@ export const getSharedWishlist = async (slug: string): Promise<SharedWishlistDto
   const wishlist = await findWishlistBySlug(slug)
 
   const [owner, items] = await Promise.all([
-    User.findById(wishlist.ownerId).select('nickname theme').lean(),
+    User.findById(wishlist.ownerId).select('nickname theme language').lean(),
     Item.find({ wishlistId: wishlist._id, archivedAt: null }).sort(LIST_ORDER).lean<ItemDoc[]>(),
   ])
   // Account deleted in between
@@ -48,6 +51,7 @@ export const getSharedWishlist = async (slug: string): Promise<SharedWishlistDto
     title: wishlist.title,
     ownerNickname: owner.nickname,
     theme: owner.theme ?? DEFAULT_THEME,
+    language: languageOf(owner.language),
     // Same item shape the owner gets: `isReserved` only, never who reserved it
     items: items.map(toItemDto),
   }

@@ -19,8 +19,8 @@ const parseUpload: RequestHandler = (req, res, next) => {
   upload(req, res, (error: unknown) => {
     if (error instanceof multer.MulterError) {
       next(error.code === 'LIMIT_FILE_SIZE'
-        ? new AppError(413, 'The image is too large (max 5 MB)')
-        : new AppError(400, `Invalid upload: ${error.message}`))
+        ? new AppError(413, 'imageTooLarge', 'The image is too large (max 5 MB)')
+        : new AppError(400, 'invalidUpload', `Invalid upload: ${error.message}`))
       return
     }
     next(error)
@@ -34,7 +34,7 @@ const unwrapData: RequestHandler = (req, _res, next) => {
     try {
       req.body = typeof raw === 'string' && raw ? JSON.parse(raw) : {}
     } catch {
-      throw new AppError(400, 'The "data" part must be valid JSON')
+      throw new AppError(400, 'invalidRequest', 'The "data" part must be valid JSON')
     }
   }
   next()
@@ -45,7 +45,7 @@ const validate = (schema: z.ZodType): RequestHandler => (req, _res, next) => {
   req.body = schema.parse(req.body ?? {})
   const sources = [req.file, req.body.imageUrl, req.body.removeImage].filter(Boolean).length
   if (sources > 1) {
-    throw new AppError(400, 'Send only one of: image file, imageUrl, removeImage')
+    throw new AppError(400, 'invalidRequest', 'Send only one of: image file, imageUrl, removeImage')
   }
   next()
 }

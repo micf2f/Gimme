@@ -108,17 +108,20 @@ Both cookies are `HttpOnly` and `SameSite=Lax`, plus `Secure` in production.
 { "data": { ... } }           // or { "message": "..." } for actions with nothing to return
 
 // error
-{ "message": "Human readable text" }
+{ "code": "wishLimit", "message": "English text", "params": { "max": 30 } }   // params only when the text needs numbers
 
 // validation error (400)
 {
+  "code": "validationFailed",
   "message": "Validation failed",
-  "errors": {                   // field → list of messages, ready to show under inputs
-    "email": ["Invalid email address"],
-    "password": ["Password must be at least 8 characters"]
+  "errors": {                   // field → list of codes
+    "email": ["emailInvalid"],
+    "password": ["passwordTooShort"]
   }
 }
 ```
+
+**Errors are codes.** `code` (and every field code in `errors`) is a stable id the frontend translates (`errors.<code>` in `gimme-frontend/src/lang/*.json`); `message` is English, for logs and as a last fallback. A new code needs a translation in every language file. The English messages quoted below are what `message` says.
 
 The `User` object returned by the endpoints:
 
@@ -128,6 +131,7 @@ type User = {
   email: string     // always lowercase
   nickname: string  // display name
   theme: ThemeId | null  // the wishlist's look, also shown to guests; null = never picked
+  language: 'en' | 'ru' | 'uk'  // the app's and emails' language, also shown to guests; default 'en'
   emailVerified: boolean       // confirmed through the link sent when notifications were first turned on
   notifyReservations: boolean  // the notifications switch; true + emailVerified false = waiting for the link
   newLinkAvailableAt: string | null  // while waiting: the daily confirm-email limit is used up until then (ISO)
@@ -183,8 +187,10 @@ The password (or its hash) is never returned.
 Creates the account and its empty wishlist, and logs the user in by setting the cookies.
 
 ```json
-{ "email": "anna@mail.com", "nickname": "Anna Meow", "password": "secret123" }
+{ "email": "anna@mail.com", "nickname": "Anna Meow", "password": "secret123", "theme": "cat", "language": "uk" }
 ```
+
+`theme` and `language` are optional (picked on the sign-up page; missing = `null` / `'en'`).
 
 | Status | Body |
 |---|---|
@@ -265,20 +271,22 @@ On success the password changes and the user is **logged out on every device**, 
 | 401 | `"Not authenticated"`: no access cookie, or it expired. Try refresh. |
 | 404 | `"User not found"`: the account was deleted (e.g. from another device) |
 
-### `PATCH /user/me` 🔒 — change nickname and/or theme
+### `PATCH /user/me` 🔒 — change nickname, theme and/or language
 
-Send one or both fields; the other one stays as it is.
+Send any of the fields; the others stay as they are.
 
 ```json
-{ "nickname": "Anna 🐱", "theme": "pink" }
+{ "nickname": "Anna 🐱", "theme": "pink", "language": "ru" }
 ```
 
 `theme` is stored on the account, so it follows the user to other devices and guests see the wishlist in it. It starts as `null` (never picked): the frontend should then save the theme it already uses locally. The view (photo / card / list) is not stored on the server, it stays per device.
 
+`language` works the same way: every email about this wishlist (to the owner and to guests) is written in it, and guests see the wishlist pages in it.
+
 | Status | Body |
 |---|---|
 | **200** | `{ "data": User }` (updated) |
-| 400 | Validation failed: bad nickname, unknown theme, or `"Nothing to update"` (empty body) |
+| 400 | Validation failed: bad nickname, unknown theme or language, or `"Nothing to update"` (empty body) |
 | 401 | `"Not authenticated"` |
 | 404 | `"User not found"` |
 
@@ -501,6 +509,7 @@ type SharedWishlist = {
   title: string          // "My wishlist"
   ownerNickname: string  // for the "Meow's wishlist" heading; the owner's email/id are never sent
   theme: ThemeId         // the owner's theme ('mono' if they never picked one); guests can't change it
+  language: LanguageId   // the owner's language: guests see the page in it
   items: Item[]          // same shape as the owner's list, in the owner's order; `isReserved` only, never who
 }
 ```
@@ -546,8 +555,8 @@ Public. If the guest is logged in as the list's owner, it's refused.
 ```
 
 ```ts
-type ReservationResult = { itemTitle: string, ownerNickname: string, shareSlug: string, theme: ThemeId, gifted: boolean }
-// theme = the wishlist owner's theme: the confirm / cancel pages are shown in it
+type ReservationResult = { itemTitle: string, ownerNickname: string, shareSlug: string, theme: ThemeId, language: LanguageId, gifted: boolean }
+// theme, language = the wishlist owner's: the confirm / cancel pages are shown in them
 // gifted = (cancel/info only) the owner already got this gift: show "already gifted" instead of the cancel button
 ```
 
@@ -603,7 +612,7 @@ Public (guests will see photos too). Returns `image/webp` with `Cache-Control: i
 
 | Collection | Fields |
 |---|---|
-| `users` | `email` (unique), `nickname`, `passwordHash` (hidden from queries by default), `theme` (theme id or null), `emailVerifiedAt` (date or null), `notifyReservations` (boolean), timestamps |
+| `users` | `email` (unique), `nickname`, `passwordHash` (hidden from queries by default), `theme` (theme id or null), `language` ('en' | 'ru' | 'uk', default 'en'), `emailVerifiedAt` (date or null), `notifyReservations` (boolean), timestamps |
 | `wishlists` | `ownerId` → user, `title` ("My wishlist"), `shareSlug` (random 12-char id for the share link), `itemCount` (for the 30-item limit), timestamps. One is created on sign-up. |
 | `items` | `wishlistId`, `ownerId`, `title`, `url`, `altUrl`, `imageId` → images, `imageAspect`, `price` `{ amount, currency }`, `note`, `reservation` `{ email, reservedAt, cancelTokenHash }` or null (step 4), `archivedAt` + `archivedReason` (`'gifted'`, or null = active), `position` (owner's order, smallest first: a new wish gets -(creation time in ms) so it lands first, reordering sets 0, 1, 2...; older items got it from a start-up migration), timestamps |
 | `images` | `ownerId`, `contentType` (`image/webp`), `data` (bytes), `size`, `width`, `height`, timestamps. Never modified: a new photo is a new document. |

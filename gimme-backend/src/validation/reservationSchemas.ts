@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 export const reserveSchema = z.object({
   // Normalized so the 3-per-list limit can't be dodged with "Anna@Mail.com" vs "anna@mail.com"
-  email: z.string().trim().max(254, 'Email must be at most 254 characters').pipe(z.email('Enter a valid email').toLowerCase()),
+  email: z.string().trim().max(254, 'emailTooLong').pipe(z.email('emailInvalid').toLowerCase()),
 })
 
 export const reservationTokenSchema = z.object({

@@ -58,6 +58,10 @@ const giftIcon = `
 </table>`
 
 type LayoutInput = {
+  /** <html lang> */
+  language: string
+  /** "wishlists made simple" in the email's language */
+  tagline: string
   /** Plain text, also the <title> */
   subject: string
   /** Preview text shown next to the subject in the inbox (plain text) */
@@ -95,7 +99,7 @@ export const responsiveCss = `<style>
   }
 </style>`
 
-export function renderEmail({ subject, preview, heading, intro, details, button, note, footer }: LayoutInput): string {
+export function renderEmail({ language, tagline, subject, preview, heading, intro, details, button, note, footer }: LayoutInput): string {
   const row = (content: string, style: string, className = '') => `
                 <tr>
                   <td align="center"${className ? ` class="${className}"` : ''} style="${style}">
@@ -108,7 +112,7 @@ export function renderEmail({ subject, preview, heading, intro, details, button,
                       <tr>
                         <td align="center" bgcolor="${c.gold}" style="border-radius:10px;">
                           <a href="${escapeHtml(button.href)}" target="_blank" style="display:inline-block;padding:14px 30px;font-family:${sans};font-size:16px;font-weight:700;color:${c.charcoal};text-decoration:none;border-radius:10px;">
-                            ${button.label}
+                            ${escapeHtml(button.label)}
                           </a>
                         </td>
                       </tr>
@@ -116,7 +120,7 @@ export function renderEmail({ subject, preview, heading, intro, details, button,
     : ''
 
   return `<!doctype html>
-<html lang="en">
+<html lang="${language}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -172,7 +176,7 @@ ${responsiveCss}
           </tr>
           <tr>
             <td align="center" style="padding:12px 16px 0;font-family:${serif};font-size:14px;color:${c.cream};">
-              Gimme <span style="color:${c.gold};">&middot;</span> <span style="font-family:${sans};font-size:12px;color:${c.muted};">wishlists made simple</span>
+              Gimme <span style="color:${c.gold};">&middot;</span> <span style="font-family:${sans};font-size:12px;color:${c.muted};">${escapeHtml(tagline)}</span>
             </td>
           </tr>
         </table>
@@ -185,4 +189,4 @@ ${responsiveCss}
 }
 
 /** Plain-text version: lines joined, with the sign-off every email ends with */
-export const plainText = (lines: string[]) => [...lines, '', '— Gimme, wishlists made simple'].join('\n')
+export const plainText = (lines: string[], tagline: string) => [...lines, '', `— Gimme, ${tagline}`].join('\n')
