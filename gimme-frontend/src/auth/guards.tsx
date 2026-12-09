@@ -1,9 +1,11 @@
+import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet } from 'react-router'
 import { useAuth } from './authContext.ts'
 
 function PageLoader() {
+  const { t } = useTranslation()
   return (
-    <div className='flex justify-center py-24' role='status' aria-label='Loading'>
+    <div className='flex justify-center py-24' role='status' aria-label={t('common.loading')}>
       <span className='size-8 animate-spin rounded-full border-2 border-border border-t-accent' />
     </div>
   )

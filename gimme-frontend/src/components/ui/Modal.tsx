@@ -1,5 +1,6 @@
 import { useEffect, useId, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useTranslation } from 'react-i18next'
 import { XMarkIcon } from '@heroicons/react/24/solid'
 
 type Props = {
@@ -23,6 +24,7 @@ const widths = { md: 'max-w-md', lg: 'max-w-xl', xl: 'max-w-3xl' }
  * Styled only with theme tokens, so every theme restyles it.
  */
 export default function Modal({ title, description, onClose, children, size = 'md', hideTitle = false }: Props) {
+  const { t } = useTranslation()
   const titleId = useId()
 
   useEffect(() => {
@@ -56,7 +58,7 @@ export default function Modal({ title, description, onClose, children, size = 'm
           <button
             type='button'
             onClick={onClose}
-            aria-label='Close'
+            aria-label={t('common.close')}
             className={`flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted transition-colors hover:bg-surface-2 hover:text-text ${hideTitle ? 'bg-surface/80' : '-mt-1 -mr-1'}`}
           >
             <XMarkIcon className='size-5' aria-hidden='true' />

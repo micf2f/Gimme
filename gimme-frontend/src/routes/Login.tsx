@@ -1,5 +1,6 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router'
 import { useAuth } from '../auth/authContext.ts'
 import { loginSchema, type LoginValues } from '../auth/schemas.ts'
@@ -11,6 +12,7 @@ import TextField from '../components/ui/TextField.tsx'
 import TextLink from '../components/ui/TextLink.tsx'
 
 export default function Login() {
+  const { t } = useTranslation()
   const { login } = useAuth()
   const location = useLocation()
   const passwordWasReset = (location.state as { passwordReset?: boolean } | null)?.passwordReset
@@ -34,28 +36,28 @@ export default function Login() {
 
   return (
     <AuthCard
-      title='Welcome back'
-      subtitle='Log in to see your wishlist'
+      title={t('login.title')}
+      subtitle={t('login.subtitle')}
       footer={(
         <>
-          New to Gimme?
+          {t('login.newHere')}
           {' '}
-          <TextLink to='/register'>Create an account</TextLink>
+          <TextLink to='/register'>{t('login.createAccount')}</TextLink>
         </>
       )}
     >
       <form onSubmit={onSubmit} noValidate className='flex flex-col gap-4'>
         {passwordWasReset && !serverError && (
-          <FormAlert tone='success'>Your password was changed. Log in with the new one.</FormAlert>
+          <FormAlert tone='success'>{t('login.passwordChanged')}</FormAlert>
         )}
         {serverError && <FormAlert>{serverError}</FormAlert>}
 
         <TextField
-          label='Email'
+          label={t('common.email')}
           type='email'
           autoComplete='email'
           inputMode='email'
-          placeholder='you@example.com'
+          placeholder={t('common.emailPlaceholder')}
           autoFocus
           {...register('email')}
           errors={errorMessages(errors.email)}
@@ -63,16 +65,16 @@ export default function Login() {
 
         <div className='flex flex-col gap-1.5'>
           <TextField
-            label='Password'
+            label={t('common.password')}
             type='password'
             autoComplete='current-password'
             {...register('password')}
             errors={errorMessages(errors.password)}
           />
-          <TextLink to='/forgot' className='self-end text-sm'>Forgot password?</TextLink>
+          <TextLink to='/forgot' className='self-end text-sm'>{t('login.forgot')}</TextLink>
         </div>
 
-        <Button type='submit' loading={isSubmitting} className='mt-1 w-full'>Log in</Button>
+        <Button type='submit' loading={isSubmitting} className='mt-1 w-full'>{t('common.logIn')}</Button>
       </form>
     </AuthCard>
   )

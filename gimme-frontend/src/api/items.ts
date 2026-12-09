@@ -1,3 +1,4 @@
+import { currentLocale } from '../i18n/index.ts'
 import { API_URL, request } from './client.ts'
 
 /** Mirrors gimme-backend/src/config/limits.ts */
@@ -114,12 +115,13 @@ export function currencyDigits(currency: string): number {
 /**
  * Shop prices change (sales…), so every price is shown as approximate, number then currency code:
  * "~1,800 UAH", "~48.99 USD". No currency signs. Cents appear only when there are any.
- * Always US-style numbers (dot for cents, comma for thousands).
+ * Numbers follow the language on screen: "~1,800.50 UAH" in English, "~1 800,50 UAH" in Russian / Ukrainian
+ * (same as the emails, backend utils/price.ts).
  */
 export function formatPrice({ amount, currency }: Price): string {
   const digits = currencyDigits(currency)
   const fractionDigits = amount % 10 ** digits !== 0 ? digits : 0
-  const number = new Intl.NumberFormat('en-US', {
+  const number = new Intl.NumberFormat(currentLocale(), {
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
   }).format(amount / 10 ** digits)

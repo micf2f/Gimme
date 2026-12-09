@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { LanguageId } from '../i18n/languages.ts'
 import type { ThemeDef, ThemeId, ViewId } from './themes.ts'
 
 export type AppSettings = {
@@ -12,6 +13,13 @@ export type AppSettings = {
   setThemeOverride: (theme: ThemeId | null) => void
   /** True while a page forces its theme (the switcher is hidden then) */
   themeLocked: boolean
+  /** Language on screen: works like the theme (the owner's on a shared wishlist, otherwise the visitor's own) */
+  language: LanguageId
+  /** The visitor's own language (localStorage; saved to the account when logged in) */
+  ownLanguage: LanguageId
+  setLanguage: (language: LanguageId) => void
+  /** Shared wishlist pages show the owner's language, never stored; null = back to own */
+  setLanguageOverride: (language: LanguageId | null) => void
   view: ViewId
   setView: (view: ViewId) => void
 }

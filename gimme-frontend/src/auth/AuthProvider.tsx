@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { authApi, type LoginInput, type RegisterInput, type User } from '../api/auth.ts'
+import { authApi, type LoginInput, type Preferences, type RegisterInput, type User } from '../api/auth.ts'
 import { ApiError, setSessionExpiredHandler } from '../api/client.ts'
 import { useAppSettings } from '../theme/settingsContext.ts'
-import type { ThemeId } from '../theme/themes.ts'
 import { AuthContext, type AuthStatus } from './authContext.ts'
 
 export default function AuthProvider({ children }: { children: ReactNode }) {
@@ -77,12 +76,12 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  // Theme saves run one at a time and only the newest waiting choice is sent, so quick clicks
-  // through the themes can't land on the server out of order
-  const themeSave = useRef<{ running: boolean, next: ThemeId | null }>({ running: false, next: null })
-  const saveTheme = useCallback((theme: ThemeId) => {
-    const queue = themeSave.current
-    queue.next = theme
+  // Theme / language saves run one at a time and only the newest waiting choices are sent (merged), so quick
+  // clicks through the themes can't land on the server out of order
+  const prefsSave = useRef<{ running: boolean, next: Preferences | null }>({ running: false, next: null })
+  const savePreferences = useCallback((preferences: Preferences) => {
+    const queue = prefsSave.current
+    queue.next = { ...queue.next, ...preferences }
     if (queue.running) return
     queue.running = true
     void (async () => {
@@ -90,20 +89,20 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
         const next = queue.next
         queue.next = null
         try {
-          const saved = await authApi.updateMe({ theme: next })
+          const saved = await authApi.updateMe(next)
           // Don't bring a user back who logged out meanwhile
           setUser(current => current?.id === saved.id ? saved : current)
         } catch {
-          // Offline etc.: the theme still applies on this device and is sent again with the next change
+          // Offline etc.: it still applies on this device and is sent again with the next change
         }
       }
       queue.running = false
     })()
   }, [])
 
-  // Right after login (or app start): the account's theme wins over this device's. An account that never
-  // picked one takes the theme this device already shows. Runs once per user, not on every theme change.
-  const { ownTheme, setTheme } = useAppSettings()
+  // Right after login (or app start): the account's theme and language win over this device's. An account that
+  // never picked a theme takes the one this device already shows. Runs once per user, not on every change.
+  const { ownTheme, setTheme, setLanguage } = useAppSettings()
   const syncedUserId = useRef<string | null>(null)
   useEffect(() => {
     if (!user) {
@@ -112,12 +111,13 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     }
     if (syncedUserId.current === user.id) return
     syncedUserId.current = user.id
+    setLanguage(user.language)
     if (user.theme) {
       setTheme(user.theme)
     } else {
-      saveTheme(ownTheme)
+      savePreferences({ theme: ownTheme })
     }
-  }, [user, ownTheme, setTheme, saveTheme])
+  }, [user, ownTheme, setTheme, setLanguage, savePreferences])
 
   const deleteAccount = useCallback(async (password: string) => {
     await authApi.deleteMe(password)
@@ -137,11 +137,11 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       updateNickname,
       setNotifications,
       reloadUser,
-      saveTheme,
+      savePreferences,
       deleteAccount,
       clearSession,
     }),
-    [status, user, login, register, logout, updateNickname, setNotifications, reloadUser, saveTheme, deleteAccount, clearSession],
+    [status, user, login, register, logout, updateNickname, setNotifications, reloadUser, savePreferences, deleteAccount, clearSession],
   )
 
   return <AuthContext value={value}>{children}</AuthContext>

@@ -5,6 +5,7 @@ import LoginButton from './LoginButton.tsx'
 import AccountMenu from './account/AccountMenu.tsx'
 import ViewSwitcher from './ViewSwitcher.tsx'
 import ThemeSwitcher from './ThemeSwitcher.tsx'
+import LanguageSwitcher from './LanguageSwitcher.tsx'
 
 export default function Header() {
   const { status } = useAuth()
@@ -26,6 +27,8 @@ export default function Header() {
         </Link>
         <div className='flex items-center gap-1.5 sm:gap-3'>
           {(loggedIn || themeLocked) && <ViewSwitcher />}
+          {/* Logged out only (the account menu has it otherwise); a shared wishlist is shown in the owner's language */}
+          {guest && !themeLocked && <LanguageSwitcher />}
           {!themeLocked && <ThemeSwitcher />}
           {guest && <LoginButton />}
           {loggedIn && <AccountMenu />}

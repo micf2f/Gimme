@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useTranslation } from 'react-i18next'
 import { EnvelopeIcon } from '@heroicons/react/24/solid'
 import { authApi } from '../api/auth.ts'
 import { ApiError } from '../api/client.ts'
@@ -13,6 +14,7 @@ import TextField from '../components/ui/TextField.tsx'
 import TextLink from '../components/ui/TextLink.tsx'
 
 export default function ForgotPassword() {
+  const { t } = useTranslation()
   const [sentTo, setSentTo] = useState('')
 
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
@@ -27,7 +29,7 @@ export default function ForgotPassword() {
       setSentTo(email)
     } catch (error) {
       if (error instanceof ApiError && error.status === 429) {
-        setError('root.server', { type: 'server', message: 'Too many attempts. Please wait a few minutes and try again.' })
+        setError('root.server', { type: 'server', message: t('forgot.tooMany') })
       } else {
         applyServerError(error, setError, ['email'])
       }
@@ -36,30 +38,31 @@ export default function ForgotPassword() {
 
   const footer = (
     <>
-      Remembered it?
+      {t('forgot.remembered')}
       {' '}
-      <TextLink to='/login'>Back to log in</TextLink>
+      <TextLink to='/login'>{t('forgot.backToLogin')}</TextLink>
     </>
   )
 
   // The backend answers the same way whether or not the email exists, so the message stays neutral
   if (sentTo) {
     return (
-      <AuthCard title='Check your inbox' icon={EnvelopeIcon} footer={footer}>
+      <AuthCard title={t('forgot.sentTitle')} icon={EnvelopeIcon} footer={footer}>
         <div className='flex flex-col items-center gap-4 text-center'>
           <p className='text-muted'>
-            If an account exists for
-            {' '}
-            <span className='font-semibold break-all text-text'>{sentTo}</span>
-            , we’ve sent a link to reset the password. It’s valid for 1 hour.
+            <Trans
+              i18nKey='forgot.sentText'
+              values={{ email: sentTo }}
+              components={{ email: <span className='font-semibold break-all text-text' /> }}
+            />
           </p>
           <p className='text-sm text-muted'>
-            Don’t see it? Check your spam folder.
+            {t('forgot.spam')}
             <br />
-            You can ask for up to 3 reset links a day (the first one + 2 resends); only the newest one works.
+            {t('forgot.limit')}
           </p>
           <Button variant='secondary' className='w-full' onClick={() => setSentTo('')}>
-            Use a different email
+            {t('forgot.differentEmail')}
           </Button>
         </div>
       </AuthCard>
@@ -68,23 +71,23 @@ export default function ForgotPassword() {
 
   return (
     <AuthCard
-      title='Forgot your password?'
-      subtitle='Enter your email and we’ll send you a link to set a new one'
+      title={t('forgot.title')}
+      subtitle={t('forgot.subtitle')}
       footer={footer}
     >
       <form onSubmit={onSubmit} noValidate className='flex flex-col gap-4'>
         {errors.root?.server && <FormAlert>{errors.root.server.message}</FormAlert>}
         <TextField
-          label='Email'
+          label={t('common.email')}
           type='email'
           autoComplete='email'
           inputMode='email'
-          placeholder='you@example.com'
+          placeholder={t('common.emailPlaceholder')}
           autoFocus
           {...register('email')}
           errors={errorMessages(errors.email)}
         />
-        <Button type='submit' loading={isSubmitting} className='mt-1 w-full'>Send reset link</Button>
+        <Button type='submit' loading={isSubmitting} className='mt-1 w-full'>{t('forgot.submit')}</Button>
       </form>
     </AuthCard>
   )

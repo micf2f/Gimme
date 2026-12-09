@@ -1,3 +1,4 @@
+import type { LanguageId } from '../i18n/languages.ts'
 import type { ThemeId } from '../theme/themes.ts'
 import { request } from './client.ts'
 
@@ -7,6 +8,8 @@ export type User = {
   nickname: string
   /** Saved on the account (guests see the wishlist in it); null = never picked */
   theme: ThemeId | null
+  /** The app's and the emails' language; guests see the wishlist in it too */
+  language: LanguageId
   /** Confirmed through the link sent when notifications were first turned on */
   emailVerified: boolean
   /** The notifications switch. On + not verified = waiting for the confirm link */
@@ -17,7 +20,10 @@ export type User = {
   newLinksLeft: number
 }
 
-export type RegisterInput = { email: string, nickname: string, password: string }
+export type RegisterInput = { email: string, nickname: string, password: string, theme: ThemeId, language: LanguageId }
+
+/** Settings saved on the account (send one or more) */
+export type Preferences = { theme?: ThemeId, language?: LanguageId }
 export type LoginInput = { email: string, password: string }
 
 export const authApi = {
@@ -25,8 +31,8 @@ export const authApi = {
   login: (input: LoginInput) => request<User>('/user/login', { method: 'POST', body: input }),
   logout: () => request<{ message: string }>('/user/logout', { method: 'POST' }),
   me: () => request<User>('/user/me', { auth: true }),
-  /** Send one or both fields */
-  updateMe: (input: { nickname?: string, theme?: ThemeId }) => request<User>('/user/me', { method: 'PATCH', body: input, auth: true }),
+  /** Send one or more fields */
+  updateMe: (input: { nickname?: string } & Preferences) => request<User>('/user/me', { method: 'PATCH', body: input, auth: true }),
   /** 403 "Wrong password" if the password doesn't match */
   deleteMe: (password: string) =>
     request<{ message: string }>('/user/me', { method: 'DELETE', body: { password }, auth: true }),

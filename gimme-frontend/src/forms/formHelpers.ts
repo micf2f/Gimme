@@ -1,5 +1,7 @@
 import type { FieldError, FieldValues, Path, UseFormSetError } from 'react-hook-form'
 import { ApiError } from '../api/client.ts'
+import i18n from '../i18n/index.ts'
+import { translateMessage } from '../i18n/messages.ts'
 
 /**
  * Shared React Hook Form options for every form in the app:
@@ -12,14 +14,14 @@ export const formOptions = {
   criteriaMode: 'all',
 } as const
 
-/** All messages for one field (criteriaMode 'all' collects them in `types`) */
+/** All messages for one field (criteriaMode 'all' collects them in `types`), in the current language */
 export function errorMessages(error: FieldError | undefined): string[] {
   if (!error) return []
   const fromTypes = Object.values(error.types ?? {})
     .flat()
     .filter((message): message is string => typeof message === 'string' && message.length > 0)
   const messages = fromTypes.length ? fromTypes : error.message ? [error.message] : []
-  return [...new Set(messages)]
+  return [...new Set(messages.map(translateMessage))]
 }
 
 /**
@@ -44,6 +46,6 @@ export function applyServerError<T extends FieldValues>(
   }
   setError('root.server', {
     type: 'server',
-    message: error instanceof Error ? error.message : 'Something went wrong',
+    message: error instanceof Error ? error.message : i18n.t('errors.unknown'),
   })
 }

@@ -35,13 +35,36 @@ export function sortItems(items: Item[], sort: SortId): Item[] {
   })
 }
 
-/** Sort + "Hide reserved" state for a list; only in memory, so every wishlist opens with the defaults */
+export type CurrencyCount = { code: string, count: number }
+
+/** Currencies used in the list's prices, the most used first (then A–Z) */
+export function listCurrencies(items: Item[]): CurrencyCount[] {
+  const counts = new Map<string, number>()
+  for (const { price } of items) {
+    if (price) counts.set(price.currency, (counts.get(price.currency) ?? 0) + 1)
+  }
+  return [...counts]
+    .map(([code, count]) => ({ code, count }))
+    .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code))
+}
+
+/**
+ * Sort + "Hide reserved" + currency filter for a list; only in memory, so every wishlist opens with the
+ * defaults (owner's order, everything shown, all currencies). currency = null: all currencies (wishes without
+ * a price too); a code: only wishes priced in it. A currency that's gone from the list (after a reload) counts as all.
+ */
 export function useWishFilters(items: Item[]) {
   const [sort, setSort] = useState<SortId>('default')
   const [hideReserved, setHideReserved] = useState(false)
+  const [pickedCurrency, setCurrency] = useState<string | null>(null)
+  const currencies = useMemo(() => listCurrencies(items), [items])
+  const currency = currencies.some(({ code }) => code === pickedCurrency) ? pickedCurrency : null
   const visible = useMemo(
-    () => sortItems(hideReserved ? items.filter(item => !item.isReserved) : items, sort),
-    [items, sort, hideReserved],
+    () => sortItems(
+      items.filter(item => (!hideReserved || !item.isReserved) && (!currency || item.price?.currency === currency)),
+      sort,
+    ),
+    [items, sort, hideReserved, currency],
   )
-  return { visible, sort, setSort, hideReserved, setHideReserved }
+  return { visible, sort, setSort, hideReserved, setHideReserved, currencies, currency, setCurrency }
 }

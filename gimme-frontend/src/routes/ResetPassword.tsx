@@ -1,5 +1,6 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router'
 import { authApi } from '../api/auth.ts'
 import { useAuth } from '../auth/authContext.ts'
@@ -13,6 +14,7 @@ import TextLink from '../components/ui/TextLink.tsx'
 
 /** Opened from the link in the password reset email: /reset-password?token=… */
 export default function ResetPassword() {
+  const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token') ?? ''
   const navigate = useNavigate()
@@ -38,37 +40,37 @@ export default function ResetPassword() {
 
   if (!token) {
     return (
-      <AuthCard title='Link is incomplete' subtitle='Open the link from the email again, or request a new one.'>
-        <ButtonLink to='/forgot' className='w-full'>Request a new link</ButtonLink>
+      <AuthCard title={t('common.linkIncomplete')} subtitle={t('reset.incompleteText')}>
+        <ButtonLink to='/forgot' className='w-full'>{t('reset.requestNew')}</ButtonLink>
       </AuthCard>
     )
   }
 
   return (
     <AuthCard
-      title='Set a new password'
-      subtitle='You’ll be logged out on all devices'
-      footer={<TextLink to='/forgot'>Request a new link</TextLink>}
+      title={t('reset.title')}
+      subtitle={t('reset.subtitle')}
+      footer={<TextLink to='/forgot'>{t('reset.requestNew')}</TextLink>}
     >
       <form onSubmit={onSubmit} noValidate className='flex flex-col gap-4'>
         {errors.root?.server && <FormAlert>{errors.root.server.message}</FormAlert>}
         <TextField
-          label='New password'
+          label={t('reset.newPassword')}
           type='password'
           autoComplete='new-password'
-          hint='At least 8 characters'
+          hint={t('common.atLeast8')}
           autoFocus
           {...register('password')}
           errors={errorMessages(errors.password)}
         />
         <TextField
-          label='Repeat password'
+          label={t('reset.repeat')}
           type='password'
           autoComplete='new-password'
           {...register('confirm')}
           errors={errorMessages(errors.confirm)}
         />
-        <Button type='submit' loading={isSubmitting} className='mt-1 w-full'>Save password</Button>
+        <Button type='submit' loading={isSubmitting} className='mt-1 w-full'>{t('reset.submit')}</Button>
       </form>
     </AuthCard>
   )

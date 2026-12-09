@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useTranslation } from 'react-i18next'
 import { ExclamationTriangleIcon, XCircleIcon } from '@heroicons/react/24/solid'
 import { ApiError } from '../../api/client.ts'
 import { useAuth } from '../../auth/authContext.ts'
@@ -12,12 +13,7 @@ import Modal from '../ui/Modal.tsx'
 import TextField from '../ui/TextField.tsx'
 
 /** What disappears with the account: shown in step 1 so nobody deletes by accident */
-const losses = [
-  'Your account and login',
-  'Your wishlist and every wish in it',
-  'Links you shared: friends won’t be able to open your list anymore',
-  'Gifts your friends reserved for you',
-]
+const losses = ['account', 'wishlist', 'links', 'reservations'] as const
 
 /**
  * Two-step account deletion:
@@ -25,6 +21,7 @@ const losses = [
  * 2. confirm with the password → delete
  */
 export default function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation()
   const { deleteAccount } = useAuth()
   const [step, setStep] = useState<'confirm' | 'password'>('confirm')
 
@@ -50,32 +47,32 @@ export default function DeleteAccountDialog({ onClose }: { onClose: () => void }
 
   if (step === 'confirm') {
     return (
-      <Modal title='Delete your account?' onClose={onClose}>
+      <Modal title={t('deleteAccount.title')} onClose={onClose}>
         <div className='flex flex-col gap-4'>
           <div className='flex gap-3 rounded-[min(var(--radius-control),0.75rem)] border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-text'>
             <ExclamationTriangleIcon className='mt-0.5 size-5 shrink-0 text-danger' aria-hidden='true' />
             <p>
-              <strong className='font-semibold'>This can’t be undone.</strong>
+              <strong className='font-semibold'>{t('deleteAccount.warningStrong')}</strong>
               {' '}
-              Everything is deleted permanently and can’t be restored later, not even by us.
+              {t('deleteAccount.warning')}
             </p>
           </div>
 
           <div className='flex flex-col gap-2'>
-            <p className='text-sm font-medium text-text'>You will lose:</p>
+            <p className='text-sm font-medium text-text'>{t('deleteAccount.youWillLose')}</p>
             <ul className='flex flex-col gap-1.5'>
               {losses.map(item => (
                 <li key={item} className='flex items-start gap-2 text-sm text-muted'>
                   <XCircleIcon className='mt-0.5 size-4 shrink-0 text-danger' aria-hidden='true' />
-                  {item}
+                  {t(`deleteAccount.losses.${item}`)}
                 </li>
               ))}
             </ul>
           </div>
 
           <div className='flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
-            <Button type='button' variant='secondary' onClick={onClose} autoFocus>Cancel</Button>
-            <Button type='button' variant='danger' onClick={() => setStep('password')}>Yes, delete my account</Button>
+            <Button type='button' variant='secondary' onClick={onClose} autoFocus>{t('common.cancel')}</Button>
+            <Button type='button' variant='danger' onClick={() => setStep('password')}>{t('deleteAccount.yes')}</Button>
           </div>
         </div>
       </Modal>
@@ -83,12 +80,12 @@ export default function DeleteAccountDialog({ onClose }: { onClose: () => void }
   }
 
   return (
-    <Modal title='Confirm with your password' description='Last step: enter your password to delete your account for good.' onClose={onClose}>
+    <Modal title={t('deleteAccount.passwordTitle')} description={t('deleteAccount.passwordText')} onClose={onClose}>
       <form onSubmit={onSubmit} noValidate className='flex flex-col gap-4'>
         {errors.root?.server && <FormAlert>{errors.root.server.message}</FormAlert>}
 
         <TextField
-          label='Password'
+          label={t('common.password')}
           type='password'
           autoComplete='current-password'
           autoFocus
@@ -97,8 +94,8 @@ export default function DeleteAccountDialog({ onClose }: { onClose: () => void }
         />
 
         <div className='flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
-          <Button type='button' variant='secondary' onClick={() => setStep('confirm')} disabled={isSubmitting}>Back</Button>
-          <Button type='submit' variant='danger' loading={isSubmitting}>Delete forever</Button>
+          <Button type='button' variant='secondary' onClick={() => setStep('confirm')} disabled={isSubmitting}>{t('common.back')}</Button>
+          <Button type='submit' variant='danger' loading={isSubmitting}>{t('deleteAccount.deleteForever')}</Button>
         </div>
       </form>
     </Modal>

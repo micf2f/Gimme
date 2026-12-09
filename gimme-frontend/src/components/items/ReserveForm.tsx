@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useTranslation } from 'react-i18next'
 import { EnvelopeIcon } from '@heroicons/react/24/solid'
 import { ApiError } from '../../api/client.ts'
 import { formatPrice, type Item } from '../../api/items.ts'
@@ -59,6 +60,7 @@ function WishSummary({ item }: { item: Item }) {
 }
 
 export default function ReserveForm({ slug, item, onBack, onClose, onStale }: Props) {
+  const { t } = useTranslation()
   const [sentTo, setSentTo] = useState<string | null>(null)
 
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
@@ -87,15 +89,16 @@ export default function ReserveForm({ slug, item, onBack, onClose, onStale }: Pr
         </span>
         <div className='flex flex-col gap-2 text-sm text-muted sm:text-base'>
           <p>
-            We sent a link to
-            {' '}
-            <span className='font-semibold break-all text-text'>{sentTo}</span>
-            .
+            <Trans
+              i18nKey='reserve.sentTo'
+              values={{ email: sentTo }}
+              components={{ email: <span className='font-semibold break-all text-text' /> }}
+            />
           </p>
-          <p>Open it to confirm the reservation. It works for 24 hours. Until you confirm, someone else can still reserve this gift.</p>
-          <p className='text-xs sm:text-sm'>No email? Check the spam folder.</p>
+          <p>{t('reserve.sentText')}</p>
+          <p className='text-xs sm:text-sm'>{t('reserve.spam')}</p>
         </div>
-        <Button onClick={onClose} className='w-full'>Done</Button>
+        <Button onClick={onClose} className='w-full'>{t('common.done')}</Button>
       </div>
     )
   }
@@ -106,19 +109,15 @@ export default function ReserveForm({ slug, item, onBack, onClose, onStale }: Pr
       <WishSummary item={item} />
       {/* How reserving works, in three short points */}
       <ul className='flex flex-col gap-1 text-xs text-muted sm:text-sm'>
-        {[
-          'We’ll email you a link. The gift is reserved only after you confirm it there, until then someone else can still take it.',
-          'You can cancel any time with the link in the email.',
-          'Nobody will know it was you, not even the owner.',
-        ].map(point => (
+        {(['confirm', 'cancel', 'anonymous'] as const).map(point => (
           <li key={point} className='flex gap-2'>
             <span className='mt-[0.55em] size-1.5 shrink-0 rounded-full bg-accent/70 burgundy:bg-gold/70' aria-hidden='true' />
-            {point}
+            {t(`reserve.points.${point}`)}
           </li>
         ))}
       </ul>
       <TextField
-        label='Your email'
+        label={t('reserve.yourEmail')}
         type='email'
         autoComplete='email'
         inputMode='email'
@@ -127,8 +126,8 @@ export default function ReserveForm({ slug, item, onBack, onClose, onStale }: Pr
         errors={errorMessages(errors.email)}
       />
       <div className='flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
-        <Button type='button' variant='secondary' onClick={onBack}>Back</Button>
-        <Button type='submit' loading={isSubmitting}>Send confirmation link</Button>
+        <Button type='button' variant='secondary' onClick={onBack}>{t('common.back')}</Button>
+        <Button type='submit' loading={isSubmitting}>{t('reserve.submit')}</Button>
       </div>
     </form>
   )

@@ -2,8 +2,12 @@
  * Thin fetch wrapper for the Gimme API.
  * - Always sends cookies (auth lives in httpOnly cookies set by the backend).
  * - On 401 from a protected endpoint, silently calls /user/refresh once and retries.
- * - Throws ApiError with the backend's message and per-field validation errors.
+ * - Throws ApiError with the backend's error code and its text in the current language, plus per-field
+ *   validation errors (also translated: the backend sends codes).
  */
+
+import i18n from '../i18n/index.ts'
+import { apiErrorText } from '../i18n/messages.ts'
 
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
 
@@ -11,12 +15,15 @@ export type FieldErrors = Record<string, string[] | undefined>
 
 export class ApiError extends Error {
   readonly status: number
+  /** The backend's error code, e.g. "wishLimit" (see errors.* in src/lang); "network" when offline */
+  readonly code: string
   readonly fieldErrors: FieldErrors
 
-  constructor(status: number, message: string, fieldErrors: FieldErrors = {}) {
+  constructor(status: number, message: string, fieldErrors: FieldErrors = {}, code = '') {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.code = code
     this.fieldErrors = fieldErrors
   }
 }
@@ -46,7 +53,7 @@ async function send(path: string, { method = 'GET', body }: RequestOptions): Pro
       body: isJson ? JSON.stringify(body) : (body as FormData | undefined),
     })
   } catch {
-    throw new ApiError(0, 'Can\'t reach the server. Check your connection and try again.')
+    throw new ApiError(0, i18n.t('errors.network'), {}, 'network')
   }
 }
 
@@ -101,8 +108,18 @@ export function refreshSession(): Promise<boolean> {
 }
 
 async function toApiError(res: Response): Promise<ApiError> {
-  const payload = await res.json().catch(() => ({}))
-  return new ApiError(res.status, payload.message ?? `Request failed (${res.status})`, payload.errors)
+  const payload = await res.json().catch(() => ({})) as {
+    code?: string
+    message?: string
+    params?: Record<string, unknown>
+    errors?: Record<string, string[] | undefined>
+  }
+  // Field errors arrive as codes ("nicknameTooShort"); unknown ones show as "Check this field"
+  const fieldErrors: FieldErrors = {}
+  for (const [field, codes] of Object.entries(payload.errors ?? {})) {
+    fieldErrors[field] = codes?.map(code => apiErrorText(code, undefined, i18n.t('errors.invalidField')))
+  }
+  return new ApiError(res.status, apiErrorText(payload.code, payload.params, payload.message), fieldErrors, payload.code)
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {

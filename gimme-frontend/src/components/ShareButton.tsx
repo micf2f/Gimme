@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import { CheckIcon, ShareIcon } from '@heroicons/react/24/solid'
 import { useCopyToClipboard } from '../utils/useCopyToClipboard.ts'
 
@@ -8,6 +9,7 @@ type Props = {
 
 /** Round icon button that copies the guest share link and shows "Link copied!" under it for a few seconds */
 export default function ShareButton({ url }: Props) {
+  const { t } = useTranslation()
   const { feedback, copy } = useCopyToClipboard()
 
   function onClick() {
@@ -22,8 +24,8 @@ export default function ShareButton({ url }: Props) {
         type='button'
         onClick={onClick}
         disabled={!url}
-        aria-label='Share wishlist: copy link'
-        title='Copy a link to share with friends'
+        aria-label={t('wishlist.share')}
+        title={t('wishlist.shareTitle')}
         className={`inline-flex size-8 cursor-pointer items-center justify-center rounded-control border border-border bg-surface transition-colors hover:border-accent/50 hover:bg-surface-2 hover:text-accent disabled:cursor-wait disabled:opacity-60 funny:border-2 ${
           copied ? 'text-accent' : 'text-muted'
         }`}
@@ -39,7 +41,7 @@ export default function ShareButton({ url }: Props) {
           feedback ? 'translate-y-0 opacity-100' : '-translate-y-1 opacity-0'
         } ${feedback === 'failed' ? 'text-danger' : 'text-accent'}`}
       >
-        {feedback === 'failed' ? 'Couldn’t copy the link' : feedback === 'copied' ? 'Link copied!' : ''}
+        {feedback === 'failed' ? t('common.copyFailed') : feedback === 'copied' ? t('common.linkCopied') : ''}
       </p>
     </div>
   )

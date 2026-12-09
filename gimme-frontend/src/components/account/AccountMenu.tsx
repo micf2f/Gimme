@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react'
+import { useTranslation } from 'react-i18next'
 import {
   ArrowRightStartOnRectangleIcon,
   CheckIcon,
   ChevronDownIcon,
+  LanguageIcon,
   PencilSquareIcon,
   ShareIcon,
   TrashIcon,
 } from '@heroicons/react/24/solid'
 import { shareUrl, wishlistApi } from '../../api/wishlist.ts'
 import { useAuth } from '../../auth/authContext.ts'
+import { isLanguage, languageIds } from '../../i18n/languages.ts'
+import { useAppSettings } from '../../theme/settingsContext.ts'
 import { useCopyToClipboard } from '../../utils/useCopyToClipboard.ts'
 import { useDismiss } from '../../utils/useDismiss.ts'
 import DeleteAccountDialog from './DeleteAccountDialog.tsx'
@@ -46,8 +50,41 @@ function MenuItem({ icon: Icon, label, onClick, tone = 'default', disabled = fal
   )
 }
 
-/** Header account button: opens a menu with share link, nickname edit, email notifications, log out and delete account */
+/**
+ * Language row: a small dropdown with each language in its own name. Switches right away and saves to the
+ * account (the emails and the guests' view of the wishlist follow it).
+ */
+function LanguageRow() {
+  const { t } = useTranslation()
+  const { ownLanguage, setLanguage } = useAppSettings()
+  const { savePreferences } = useAuth()
+
+  return (
+    <label className='flex w-full items-center gap-3 rounded-control px-3 py-2 text-sm text-text'>
+      <LanguageIcon className='size-4 shrink-0 text-muted' aria-hidden='true' />
+      <span className='flex-1'>{t('account.language')}</span>
+      <span className='relative'>
+        <select
+          value={ownLanguage}
+          onChange={(event) => {
+            const next = event.target.value
+            if (!isLanguage(next)) return
+            setLanguage(next)
+            savePreferences({ language: next })
+          }}
+          className='h-8 cursor-pointer appearance-none rounded-control border border-border bg-surface pr-7 pl-2.5 text-sm text-text hover:bg-surface-2 focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none funny:border-2'
+        >
+          {languageIds.map(code => <option key={code} value={code}>{t(`languages.${code}`)}</option>)}
+        </select>
+        <ChevronDownIcon className='pointer-events-none absolute top-1/2 right-2 size-3.5 -translate-y-1/2 text-muted' aria-hidden='true' />
+      </span>
+    </label>
+  )
+}
+
+/** Header account button: opens a menu with share link, nickname edit, email notifications, language, log out and delete account */
 export default function AccountMenu() {
+  const { t } = useTranslation()
   const { user, logout } = useAuth()
   const [open, setOpen] = useState(false)
   const [dialog, setDialog] = useState<Dialog>(null)
@@ -95,8 +132,8 @@ export default function AccountMenu() {
         type='button'
         aria-haspopup='menu'
         aria-expanded={open}
-        aria-label='Account menu'
-        title='Account'
+        aria-label={t('account.menu')}
+        title={t('account.account')}
         onClick={() => setOpen(o => !o)}
         className='inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-control border border-border bg-surface px-3 text-text transition-colors hover:bg-surface-2 sm:h-10 funny:border-2 funny:shadow-card'
       >
@@ -114,7 +151,7 @@ export default function AccountMenu() {
       {open && (
         <div
           role='menu'
-          aria-label='Account'
+          aria-label={t('account.account')}
           className='absolute right-0 z-30 mt-2 w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-card border border-border bg-surface p-1.5 shadow-card funny:border-2'
         >
           {/* Who is logged in. Email is read-only: changing it isn't supported by the backend yet */}
@@ -127,20 +164,21 @@ export default function AccountMenu() {
           {/* Copies the guest link; the menu stays open and the label shows the result for a few seconds */}
           <MenuItem
             icon={feedback === 'copied' ? CheckIcon : ShareIcon}
-            label={feedback === 'copied' ? 'Link copied!' : feedback === 'failed' ? 'Couldn’t copy the link' : 'Share wishlist'}
+            label={feedback === 'copied' ? t('common.linkCopied') : feedback === 'failed' ? t('common.copyFailed') : t('account.share')}
             tone={feedback === 'copied' ? 'success' : feedback === 'failed' ? 'danger' : 'default'}
             onClick={() => {
               if (link) void copy(link)
             }}
             disabled={!link}
           />
-          <MenuItem icon={PencilSquareIcon} label='Edit nickname' onClick={() => openDialog('nickname')} />
+          <MenuItem icon={PencilSquareIcon} label={t('account.editNickname')} onClick={() => openDialog('nickname')} />
           <NotificationsToggle />
+          <LanguageRow />
 
           {/* Leaving: log out, then delete account last */}
           <div className='mx-2 my-1.5 border-t border-border' />
-          <MenuItem icon={ArrowRightStartOnRectangleIcon} label='Log out' onClick={onLogout} disabled={loggingOut} />
-          <MenuItem icon={TrashIcon} label='Delete account' onClick={() => openDialog('delete')} tone='danger' />
+          <MenuItem icon={ArrowRightStartOnRectangleIcon} label={t('account.logOut')} onClick={onLogout} disabled={loggingOut} />
+          <MenuItem icon={TrashIcon} label={t('account.deleteAccount')} onClick={() => openDialog('delete')} tone='danger' />
         </div>
       )}
 

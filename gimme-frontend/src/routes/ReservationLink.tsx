@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
+import { Trans, useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { CheckCircleIcon, ExclamationTriangleIcon, GiftIcon } from '@heroicons/react/24/solid'
 import { reservationsApi, type ReservationResult } from '../api/reservations.ts'
 import AuthCard from '../components/ui/AuthCard.tsx'
 import Button, { ButtonLink } from '../components/ui/Button.tsx'
 import FormAlert from '../components/ui/FormAlert.tsx'
+import { errorText } from '../i18n/messages.ts'
 import { useAppSettings } from '../theme/settingsContext.ts'
-import type { ThemeId } from '../theme/themes.ts'
 
 type State =
   | { status: 'idle' }
@@ -29,35 +30,39 @@ const confirmOnce = (token: string) => {
 }
 
 /**
- * Shows the page in the wishlist's theme (like the email the guest came from), never stored;
- * the visitor's own theme comes back on leaving. null = not known yet: the device theme stays.
+ * Shows the page in the wishlist's theme and language (like the email the guest came from), never stored;
+ * the visitor's own come back on leaving. null = not known yet: the device's stay.
  */
-function useListTheme(theme: ThemeId | null) {
-  const { setThemeOverride } = useAppSettings()
+function useListLook(result: ReservationResult | null) {
+  const { setThemeOverride, setLanguageOverride } = useAppSettings()
+  const theme = result?.theme ?? null
+  const language = result?.language ?? null
   useEffect(() => {
     if (!theme) return
     setThemeOverride(theme)
     return () => setThemeOverride(null)
   }, [theme, setThemeOverride])
+  useEffect(() => {
+    if (!language) return
+    setLanguageOverride(language)
+    return () => setLanguageOverride(null)
+  }, [language, setLanguageOverride])
 }
 
-const message = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong'
-
 function OpenListLink({ result }: { result: ReservationResult }) {
+  const { t } = useTranslation()
   return (
     <ButtonLink to={`/share/${result.shareSlug}`} className='w-full'>
-      Open
-      {' '}
-      {result.ownerNickname}
-      ’s wishlist
+      {t('reservationLink.openList', { nickname: result.ownerNickname })}
     </ButtonLink>
   )
 }
 
 function MissingToken() {
+  const { t } = useTranslation()
   return (
-    <AuthCard title='Link is incomplete' icon={ExclamationTriangleIcon} subtitle='Open the link from the email again. If it still doesn’t work, copy the whole link into the address bar.'>
-      <ButtonLink to='/' variant='secondary' className='w-full'>Home</ButtonLink>
+    <AuthCard title={t('common.linkIncomplete')} icon={ExclamationTriangleIcon} subtitle={t('common.linkIncompleteText')}>
+      <ButtonLink to='/' variant='secondary' className='w-full'>{t('common.home')}</ButtonLink>
     </AuthCard>
   )
 }
@@ -68,6 +73,7 @@ function MissingToken() {
  * link itself) because mail scanners open links on their own.
  */
 export function ConfirmReservation() {
+  const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token') ?? ''
   const [state, setState] = useState<State>({ status: 'working' })
@@ -80,14 +86,14 @@ export function ConfirmReservation() {
         if (!cancelled) setState({ status: 'done', result })
       })
       .catch((error: unknown) => {
-        if (!cancelled) setState({ status: 'error', message: message(error) })
+        if (!cancelled) setState({ status: 'error', message: errorText(error) })
       })
     return () => {
       cancelled = true
     }
   }, [token])
 
-  useListTheme(state.status === 'done' ? state.result.theme : null)
+  useListLook(state.status === 'done' ? state.result : null)
 
   if (!token) return <MissingToken />
 
@@ -95,13 +101,14 @@ export function ConfirmReservation() {
     const { result } = state
     return (
       <AuthCard
-        title='It’s reserved for you!'
+        title={t('reservationLink.reservedTitle')}
         icon={CheckCircleIcon}
         subtitle={(
-          <>
-            <span className='font-semibold text-text'>{result.itemTitle}</span>
-            {` is yours to give. ${result.ownerNickname} will see that it’s taken, but never by whom. We emailed you a link to cancel if you change your mind.`}
-          </>
+          <Trans
+            i18nKey='reservationLink.reservedText'
+            values={{ title: result.itemTitle, nickname: result.ownerNickname }}
+            components={{ title: <span className='font-semibold text-text' /> }}
+          />
         )}
       >
         <OpenListLink result={result} />
@@ -111,18 +118,18 @@ export function ConfirmReservation() {
 
   if (state.status === 'error') {
     return (
-      <AuthCard title='Couldn’t reserve' icon={ExclamationTriangleIcon}>
+      <AuthCard title={t('reservationLink.failedTitle')} icon={ExclamationTriangleIcon}>
         <div className='flex flex-col gap-4'>
           <FormAlert>{state.message}</FormAlert>
-          <ButtonLink to='/' variant='secondary' className='w-full'>Home</ButtonLink>
+          <ButtonLink to='/' variant='secondary' className='w-full'>{t('common.home')}</ButtonLink>
         </div>
       </AuthCard>
     )
   }
 
   return (
-    <AuthCard title='Reserving…' icon={GiftIcon} subtitle='Just a moment'>
-      <div className='flex justify-center py-2' role='status' aria-label='Reserving'>
+    <AuthCard title={t('reservationLink.working')} icon={GiftIcon} subtitle={t('common.justAMoment')}>
+      <div className='flex justify-center py-2' role='status' aria-label={t('reservationLink.working')}>
         <span className='size-8 animate-spin rounded-full border-2 border-border border-t-accent' />
       </div>
     </AuthCard>
@@ -134,6 +141,7 @@ export function ConfirmReservation() {
  * Needs a click: a mail scanner opening the link must never cancel a reservation.
  */
 export function CancelReservation() {
+  const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token') ?? ''
   const [state, setState] = useState<State>({ status: 'idle' })
@@ -149,14 +157,14 @@ export function CancelReservation() {
         if (!cancelled) setInfo(result)
       })
       .catch((error: unknown) => {
-        if (!cancelled) setInfoError(message(error))
+        if (!cancelled) setInfoError(errorText(error))
       })
     return () => {
       cancelled = true
     }
   }, [token])
 
-  useListTheme(state.status === 'done' ? state.result.theme : info?.theme ?? null)
+  useListLook(state.status === 'done' ? state.result : info)
 
   if (!token) return <MissingToken />
 
@@ -165,7 +173,7 @@ export function CancelReservation() {
     try {
       setState({ status: 'done', result: await reservationsApi.cancel(token) })
     } catch (error) {
-      setState({ status: 'error', message: message(error) })
+      setState({ status: 'error', message: errorText(error) })
     }
   }
 
@@ -173,13 +181,14 @@ export function CancelReservation() {
     const { result } = state
     return (
       <AuthCard
-        title='Reservation cancelled'
+        title={t('reservationLink.cancelledTitle')}
         icon={CheckCircleIcon}
         subtitle={(
-          <>
-            <span className='font-semibold text-text'>{result.itemTitle}</span>
-            {' is free again, so someone else can reserve it.'}
-          </>
+          <Trans
+            i18nKey='reservationLink.cancelledText'
+            values={{ title: result.itemTitle }}
+            components={{ title: <span className='font-semibold text-text' /> }}
+          />
         )}
       >
         <OpenListLink result={result} />
@@ -191,13 +200,14 @@ export function CancelReservation() {
   if (info?.gifted) {
     return (
       <AuthCard
-        title='Already gifted 🎉'
+        title={t('reservationLink.giftedTitle')}
         icon={GiftIcon}
         subtitle={(
-          <>
-            <span className='font-semibold text-text'>{info.itemTitle}</span>
-            {` from ${info.ownerNickname}’s wishlist has already been gifted, so there’s nothing to cancel.`}
-          </>
+          <Trans
+            i18nKey='reservationLink.giftedText'
+            values={{ title: info.itemTitle, nickname: info.ownerNickname }}
+            components={{ title: <span className='font-semibold text-text' /> }}
+          />
         )}
       >
         <OpenListLink result={info} />
@@ -208,10 +218,10 @@ export function CancelReservation() {
   // Already cancelled (or a broken link): say so right away instead of offering a button that can't work
   if (infoError) {
     return (
-      <AuthCard title='Nothing to cancel' icon={ExclamationTriangleIcon}>
+      <AuthCard title={t('reservationLink.nothingTitle')} icon={ExclamationTriangleIcon}>
         <div className='flex flex-col gap-4'>
           <FormAlert>{infoError}</FormAlert>
-          <ButtonLink to='/' variant='secondary' className='w-full'>Home</ButtonLink>
+          <ButtonLink to='/' variant='secondary' className='w-full'>{t('common.home')}</ButtonLink>
         </div>
       </AuthCard>
     )
@@ -219,24 +229,28 @@ export function CancelReservation() {
 
   return (
     <AuthCard
-      title='Cancel your reservation?'
+      title={t('reservationLink.cancelTitle')}
       icon={GiftIcon}
       subtitle={(
         <>
           {info && (
             <>
-              <span className='font-semibold text-text'>{info.itemTitle}</span>
-              {` from ${info.ownerNickname}’s wishlist. `}
+              <Trans
+                i18nKey='reservationLink.cancelWish'
+                values={{ title: info.itemTitle, nickname: info.ownerNickname }}
+                components={{ title: <span className='font-semibold text-text' /> }}
+              />
+              {' '}
             </>
           )}
-          The gift becomes free again and anyone can reserve it. Changed your mind? Just close this page.
+          {t('reservationLink.cancelText')}
         </>
       )}
     >
       <div className='flex flex-col gap-4'>
         {state.status === 'error' && <FormAlert>{state.message}</FormAlert>}
         <Button variant='danger' loading={state.status === 'working'} onClick={() => void cancel()} className='w-full'>
-          Cancel reservation
+          {t('reservationLink.cancelButton')}
         </Button>
       </div>
     </AuthCard>

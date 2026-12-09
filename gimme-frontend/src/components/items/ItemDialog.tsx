@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { Trans, useTranslation } from 'react-i18next'
 import {
   ArrowUpRightIcon,
   CalendarDaysIcon,
@@ -14,8 +15,9 @@ import {
 } from '@heroicons/react/24/solid'
 import { ApiError } from '../../api/client.ts'
 import { displayAspect, formatPrice, hostname, itemsApi, type Item, type RemoveReason } from '../../api/items.ts'
+import { currentLocale } from '../../i18n/index.ts'
+import { errorText } from '../../i18n/messages.ts'
 import { useAppSettings } from '../../theme/settingsContext.ts'
-import { statusLabels } from '../../theme/statusLabels.ts'
 import { ReservedBadge } from '../ReservedMark.tsx'
 import { cardBase, WishPhoto } from '../WishItem.tsx'
 import Button from '../ui/Button.tsx'
@@ -48,12 +50,13 @@ type Step = 'details' | 'edit' | 'confirm-delete' | 'reserve'
  * Without `item` it's the "add a wish" form. With `guest` it only shows the details, with a Reserve button.
  */
 export default function ItemDialog({ item, guest = false, shareSlug = '', ownList = false, onClose, onCreated, onUpdated, onDeleted, onStale }: Props) {
+  const { t } = useTranslation()
   const [step, setStep] = useState<Step>('details')
 
   if (guest && item) {
     if (step === 'reserve') {
       return (
-        <Modal title='Reserve this gift' onClose={onClose}>
+        <Modal title={t('wish.reserve')} onClose={onClose}>
           <ReserveForm slug={shareSlug} item={item} onBack={() => setStep('details')} onClose={onClose} onStale={onStale} />
         </Modal>
       )
@@ -71,7 +74,7 @@ export default function ItemDialog({ item, guest = false, shareSlug = '', ownLis
 
   if (!item) {
     return (
-      <Modal size='lg' title='Add a wish' onClose={onClose}>
+      <Modal size='lg' title={t('wish.addTitle')} onClose={onClose}>
         <ItemForm
           onSaved={(created) => {
             onCreated?.(created)
@@ -86,7 +89,7 @@ export default function ItemDialog({ item, guest = false, shareSlug = '', ownLis
 
   if (step === 'edit') {
     return (
-      <Modal size='lg' title='Edit wish' onClose={onClose}>
+      <Modal size='lg' title={t('wish.editTitle')} onClose={onClose}>
         <ItemForm
           item={item}
           onSaved={(updated) => {
@@ -116,6 +119,8 @@ export default function ItemDialog({ item, guest = false, shareSlug = '', ownLis
 
 /** Photo + info; `actions` go at the bottom of the info column (owner: Edit / Remove, guest: Reserve) */
 function ItemDetails({ item, actions }: { item: Item, actions: ReactNode }) {
+  const { t } = useTranslation()
+  const status = item.isReserved ? 'reserved' : 'free'
   const { themeDef } = useAppSettings()
   const PriceIcon = themeDef.icons.price
 
@@ -151,7 +156,8 @@ function ItemDetails({ item, actions }: { item: Item, actions: ReactNode }) {
               {item.isReserved
                 ? <LockClosedIcon className='size-3.5' aria-hidden='true' />
                 : <LockOpenIcon className='size-3.5' aria-hidden='true' />}
-              {item.isReserved ? statusLabels[themeDef.id].reserved : statusLabels[themeDef.id].free}
+              {/* The theme's own word, else the default (status.<theme>.* / status.* in src/lang) */}
+              {t([`status.${themeDef.id}.${status}`, `status.${status}`])}
             </span>
           </div>
 
@@ -159,25 +165,27 @@ function ItemDetails({ item, actions }: { item: Item, actions: ReactNode }) {
           <InfoLine icon={PriceIcon} large={Boolean(item.price)}>
             {item.price
               ? <span className='font-semibold'>{formatPrice(item.price)}</span>
-              : <Missing>No price</Missing>}
+              : <Missing>{t('wish.noPrice')}</Missing>}
           </InfoLine>
 
           <InfoLine icon={ShoppingBagIcon}>
-            {item.url ? <ShopLink url={item.url} label='Show in shop' /> : <Missing>No link</Missing>}
+            {item.url ? <ShopLink url={item.url} label={t('wish.showInShop')} /> : <Missing>{t('wish.noLink')}</Missing>}
           </InfoLine>
 
           {/* The second link the owner added once the main one was locked by a reservation */}
           {item.altUrl && (
             <InfoLine icon={LinkIcon}>
-              <ShopLink url={item.altUrl} label='Alternative link' />
+              <ShopLink url={item.altUrl} label={t('common.altLink')} />
             </InfoLine>
           )}
 
           <InfoLine icon={CalendarDaysIcon}>
             <span className='text-muted'>
-              Added
-              {' '}
-              <time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time>
+              <Trans
+                i18nKey='wish.added'
+                values={{ date: formatDate(item.createdAt) }}
+                components={{ date: <time dateTime={item.createdAt} /> }}
+              />
             </span>
           </InfoLine>
         </div>
@@ -187,7 +195,7 @@ function ItemDetails({ item, actions }: { item: Item, actions: ReactNode }) {
           <ChatBubbleBottomCenterTextIcon className='mt-0.5 size-4.5 shrink-0 text-accent/70 burgundy:text-gold/70' aria-hidden='true' />
           {item.note
             ? <p className='min-w-0 whitespace-pre-line break-words text-text'>{item.note}</p>
-            : <Missing>No note</Missing>}
+            : <Missing>{t('wish.noNote')}</Missing>}
         </div>
 
         {/* Only the actions sit at the bottom of the column */}
@@ -220,37 +228,39 @@ function LockedNotice({ children }: { children: ReactNode }) {
 }
 
 function OwnerActions({ item, onEdit, onDelete }: { item: Item, onEdit: () => void, onDelete: () => void }) {
+  const { t } = useTranslation()
   return (
     // Always stacked, full width, in every theme (user's choice: side by side only fit some fonts)
     <div className='flex flex-col gap-2'>
       {item.isReserved && (
         <div className='pb-1'>
-          <LockedNotice>A friend has reserved this wish. You won’t find out who. It’s a surprise!</LockedNotice>
+          <LockedNotice>{t('wish.reservedByFriend')}</LockedNotice>
         </div>
       )}
       <Button onClick={onEdit} className='w-full whitespace-nowrap'>
         <PencilSquareIcon className='size-4' aria-hidden='true' />
-        Edit
+        {t('wish.edit')}
       </Button>
       <Button variant='secondary' onClick={onDelete} className='w-full whitespace-nowrap text-danger burgundy:text-danger'>
         <TrashIcon className='size-4' aria-hidden='true' />
-        Remove from wishlist
+        {t('wish.remove')}
       </Button>
     </div>
   )
 }
 
 function GuestActions({ item, ownList, onReserve }: { item: Item, ownList: boolean, onReserve: () => void }) {
+  const { t } = useTranslation()
   if (ownList) {
-    return <LockedNotice>This is your own wish, you can’t reserve it.</LockedNotice>
+    return <LockedNotice>{t('wish.ownWish')}</LockedNotice>
   }
   if (item.isReserved) {
-    return <LockedNotice>Someone has already reserved this wish. Maybe another one from the list would make a lovely gift?</LockedNotice>
+    return <LockedNotice>{t('wish.taken')}</LockedNotice>
   }
   return (
     <Button onClick={onReserve} className='w-full whitespace-nowrap'>
       <GiftIcon className='size-4' aria-hidden='true' />
-      Reserve this gift
+      {t('wish.reserve')}
     </Button>
   )
 }
@@ -276,22 +286,13 @@ function Missing({ children }: { children: ReactNode }) {
 }
 
 function formatDate(iso: string) {
-  return new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso))
+  return new Intl.DateTimeFormat(currentLocale(), { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso))
 }
 
-const REASONS: { value: RemoveReason, icon: typeof GiftIcon, title: string, text: string }[] = [
-  {
-    value: 'gifted',
-    icon: GiftIcon,
-    title: 'It was gifted',
-    text: 'The wish moves to your archive. Your friend won’t get an email.',
-  },
-  {
-    value: 'changed_mind',
-    icon: HeartIcon,
-    title: 'I changed my mind',
-    text: 'The wish is removed, and we’ll let your friend know by email that it’s no longer on your list.',
-  },
+/** Texts: remove.<key> / remove.<key>Text in src/lang */
+const REASONS: { value: RemoveReason, icon: typeof GiftIcon, key: 'gifted' | 'changedMind' }[] = [
+  { value: 'gifted', icon: GiftIcon, key: 'gifted' },
+  { value: 'changed_mind', icon: HeartIcon, key: 'changedMind' },
 ]
 
 function ConfirmDelete({ item, onBack, onClose, onDeleted, onStale }: {
@@ -301,6 +302,7 @@ function ConfirmDelete({ item, onBack, onClose, onDeleted, onStale }: {
   onDeleted?: (id: string) => void
   onStale?: () => void
 }) {
+  const { t } = useTranslation()
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // A reserved wish needs a reason: a friend may already be buying it
@@ -316,26 +318,28 @@ function ConfirmDelete({ item, onBack, onClose, onDeleted, onStale }: {
       onClose()
     } catch (err) {
       setDeleting(false)
-      setError(err instanceof Error ? err.message : 'Something went wrong')
+      setError(errorText(err))
       // Reserved meanwhile (409) or already gone (404): the list is out of date
       if (err instanceof ApiError && (err.status === 409 || err.status === 404)) onStale?.()
     }
   }
 
   return (
-    <Modal title='Remove this wish?' onClose={onClose}>
+    <Modal title={t('remove.title')} onClose={onClose}>
       <div className='flex flex-col gap-4'>
         {error && <FormAlert>{error}</FormAlert>}
         {needsReason
           ? (
               <>
                 <p className='text-sm text-text sm:text-base'>
-                  A friend has reserved “
-                  <span className='font-semibold break-words'>{item.title}</span>
-                  ”. Why are you removing it?
+                  <Trans
+                    i18nKey='remove.reservedQuestion'
+                    values={{ title: item.title }}
+                    components={{ title: <span className='font-semibold break-words' /> }}
+                  />
                 </p>
-                <div role='radiogroup' aria-label='Why are you removing it?' className='flex flex-col gap-2'>
-                  {REASONS.map(({ value, icon: Icon, title, text }) => {
+                <div role='radiogroup' aria-label={t('remove.why')} className='flex flex-col gap-2'>
+                  {REASONS.map(({ value, icon: Icon, key }) => {
                     const active = reason === value
                     return (
                       <button
@@ -352,8 +356,8 @@ function ConfirmDelete({ item, onBack, onClose, onDeleted, onStale }: {
                       >
                         <Icon className={`mt-0.5 size-5 shrink-0 ${active ? 'text-accent burgundy:text-gold' : 'text-muted'}`} aria-hidden='true' />
                         <span className='flex min-w-0 flex-col gap-0.5'>
-                          <span className='text-sm font-semibold text-text sm:text-base'>{title}</span>
-                          <span className='text-sm text-muted'>{text}</span>
+                          <span className='text-sm font-semibold text-text sm:text-base'>{t(`remove.${key}`)}</span>
+                          <span className='text-sm text-muted'>{t(`remove.${key}Text`)}</span>
                         </span>
                       </button>
                     )
@@ -363,13 +367,15 @@ function ConfirmDelete({ item, onBack, onClose, onDeleted, onStale }: {
             )
           : (
               <p className='text-sm text-text sm:text-base'>
-                Remove “
-                <span className='font-semibold break-words'>{item.title}</span>
-                ” from your wishlist? This can’t be undone.
+                <Trans
+                  i18nKey='remove.confirm'
+                  values={{ title: item.title }}
+                  components={{ title: <span className='font-semibold break-words' /> }}
+                />
               </p>
             )}
         <div className='flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
-          <Button type='button' variant='secondary' onClick={onBack}>Cancel</Button>
+          <Button type='button' variant='secondary' onClick={onBack}>{t('common.cancel')}</Button>
           <Button
             type='button'
             // A gift isn't a loss: archiving looks like a normal action
@@ -378,7 +384,7 @@ function ConfirmDelete({ item, onBack, onClose, onDeleted, onStale }: {
             disabled={needsReason && !reason}
             onClick={() => void remove()}
           >
-            {reason === 'gifted' ? 'Move to archive' : 'Remove'}
+            {reason === 'gifted' ? t('remove.archive') : t('remove.remove')}
           </Button>
         </div>
       </div>

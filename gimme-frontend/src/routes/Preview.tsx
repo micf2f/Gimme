@@ -1,28 +1,18 @@
+import { Trans, useTranslation } from 'react-i18next'
 import { CheckBadgeIcon, LinkIcon, PlusCircleIcon } from '@heroicons/react/24/solid'
 import { ButtonLink } from '../components/ui/Button.tsx'
 import { formatPrice, mockWishes } from '../data/mockWishes.ts'
 import { useAppSettings } from '../theme/settingsContext.ts'
 import type { Icon } from '../theme/themes.ts'
 
-const steps: { icon: Icon, title: string, text: string }[] = [
-  {
-    icon: PlusCircleIcon,
-    title: 'Collect your wishes',
-    text: 'Save anything you’d love to get: a link, a photo and a price. Up to 30 wishes in one list.',
-  },
-  {
-    icon: LinkIcon,
-    title: 'Share one link',
-    text: 'Send your list to friends and family. They don’t need an account to open it.',
-  },
-  {
-    icon: CheckBadgeIcon,
-    title: 'No double gifts',
-    text: 'Friends reserve what they’ll buy, so nobody brings the same thing. You won’t see who, so it stays a surprise.',
-  },
+/** Texts: preview.steps.<id> in src/lang */
+const steps: { id: 'collect' | 'share' | 'reserve', icon: Icon }[] = [
+  { id: 'collect', icon: PlusCircleIcon },
+  { id: 'share', icon: LinkIcon },
+  { id: 'reserve', icon: CheckBadgeIcon },
 ]
 
-/** A few mock wishes shown as a collage in the hero */
+/** A few mock wishes shown as a collage in the hero (names translated: preview.demo) */
 const showcase = mockWishes.slice(0, 6)
 
 const headingClass
@@ -32,6 +22,8 @@ const headingClass
     + 'burgundy:font-normal burgundy:text-5xl sm:burgundy:text-6xl lg:burgundy:text-7xl'
 
 export default function Preview() {
+  const { t } = useTranslation()
+  const demoTitles = t('preview.demo', { returnObjects: true }) as string[]
   const { themeDef } = useAppSettings()
   const ThemeIcon = themeDef.icons.theme
 
@@ -42,25 +34,22 @@ export default function Preview() {
         <div className='flex flex-col items-start gap-5 sm:gap-6'>
           <span className='inline-flex items-center gap-2 rounded-control border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-muted sm:text-sm funny:border-2'>
             <ThemeIcon className='size-4 text-accent' aria-hidden='true' />
-            Wishlists made simple
+            {t('preview.badge')}
           </span>
 
           <h1 className={headingClass}>
-            Get the gifts you
-            {' '}
-            <span className='text-accent'>actually want</span>
+            <Trans i18nKey='preview.heading' components={{ accent: <span className='text-accent' /> }} />
           </h1>
 
           <p className='max-w-xl text-base text-muted sm:text-lg'>
-            Gimme keeps all your wishes in one beautiful list. Share it with the people you love, and they can
-            quietly reserve a gift, so there are no duplicates and no awkward guessing.
+            {t('preview.intro')}
           </p>
 
           <div className='flex w-full flex-col gap-3 sm:w-auto sm:flex-row'>
-            <ButtonLink to='/register'>Create my wishlist</ButtonLink>
-            <ButtonLink to='/login' variant='secondary'>I have an account</ButtonLink>
+            <ButtonLink to='/register'>{t('preview.create')}</ButtonLink>
+            <ButtonLink to='/login' variant='secondary'>{t('preview.haveAccount')}</ButtonLink>
           </div>
-          <p className='text-sm text-muted'>Free. Your friends don’t need to sign up.</p>
+          <p className='text-sm text-muted'>{t('preview.free')}</p>
         </div>
 
         {/* Collage of example wishes */}
@@ -85,12 +74,12 @@ export default function Preview() {
                   />
                   {i === 1 && (
                     <span className='absolute top-2 left-2 z-[2] rounded-control bg-accent px-2.5 py-1 text-xs font-semibold text-accent-contrast shadow-card'>
-                      Reserved
+                      {t('status.reserved')}
                     </span>
                   )}
                 </div>
                 <div className='wish-body px-3 py-2'>
-                  <p className='truncate text-xs font-semibold text-text sm:text-sm burgundy:font-elegant burgundy:text-[15px] burgundy:italic sm:burgundy:text-base'>{wish.title}</p>
+                  <p className='truncate text-xs font-semibold text-text sm:text-sm burgundy:font-elegant burgundy:text-[15px] burgundy:italic sm:burgundy:text-base'>{demoTitles[i] ?? wish.title}</p>
                   <p className='text-xs text-muted'>{formatPrice(wish)}</p>
                 </div>
               </div>
@@ -105,12 +94,12 @@ export default function Preview() {
           id='how-it-works'
           className='mb-6 text-center text-2xl sm:mb-8 sm:text-3xl mono:font-normal sky:font-bold cat:font-bold strict:font-semibold neon:font-bold neon:uppercase funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.16em] forest:text-xl burgundy:font-normal burgundy:text-4xl'
         >
-          How it works
+          {t('preview.howItWorks')}
         </h2>
         <ol className='grid gap-4 sm:gap-5 md:grid-cols-3'>
-          {steps.map(({ icon: StepIcon, title, text }, i) => (
+          {steps.map(({ id, icon: StepIcon }, i) => (
             <li
-              key={title}
+              key={id}
               className='flex flex-col gap-3 rounded-card border border-border bg-surface p-5 shadow-card sm:p-6 funny:border-2 mono:border-text/15'
             >
               <div className='flex items-center gap-3'>
@@ -118,13 +107,11 @@ export default function Preview() {
                   <StepIcon className='size-6' aria-hidden='true' />
                 </span>
                 <span className='text-sm font-semibold text-muted'>
-                  Step
-                  {' '}
-                  {i + 1}
+                  {t('preview.step', { n: i + 1 })}
                 </span>
               </div>
-              <h3 className='font-body text-lg font-semibold text-text burgundy:font-elegant burgundy:text-2xl burgundy:italic'>{title}</h3>
-              <p className='text-[15px] text-muted'>{text}</p>
+              <h3 className='font-body text-lg font-semibold text-text burgundy:font-elegant burgundy:text-2xl burgundy:italic'>{t(`preview.steps.${id}.title`)}</h3>
+              <p className='text-[15px] text-muted'>{t(`preview.steps.${id}.text`)}</p>
             </li>
           ))}
         </ol>
@@ -133,10 +120,10 @@ export default function Preview() {
       {/* Final call to action */}
       <section className='flex flex-col items-center gap-4 rounded-card border border-border bg-surface-2 px-5 py-10 text-center shadow-card sm:py-12 funny:border-2'>
         <h2 className='text-2xl sm:text-3xl mono:font-normal sky:font-bold cat:font-bold strict:font-semibold neon:font-bold neon:uppercase funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.16em] forest:text-xl burgundy:font-normal burgundy:text-4xl'>
-          Ready to make your list?
+          {t('preview.readyTitle')}
         </h2>
-        <p className='max-w-md text-muted'>It takes less than a minute. Your empty wishlist is waiting for you.</p>
-        <ButtonLink to='/register'>Get started</ButtonLink>
+        <p className='max-w-md text-muted'>{t('preview.readyText')}</p>
+        <ButtonLink to='/register'>{t('preview.getStarted')}</ButtonLink>
       </section>
     </div>
   )

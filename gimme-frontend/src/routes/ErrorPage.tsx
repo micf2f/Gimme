@@ -1,19 +1,9 @@
 import { HomeIcon } from '@heroicons/react/24/solid'
+import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import Button, { ButtonLink } from '../components/ui/Button.tsx'
 
 type ErrorCode = 404 | 500
-
-const texts: Record<ErrorCode, { title: string, description: string }> = {
-  404: {
-    title: 'Page not found',
-    description: 'This page doesn’t exist or was moved. Check the link, or go back to where you were.',
-  },
-  500: {
-    title: 'Something went wrong',
-    description: 'Gimme ran into an unexpected problem while showing this page. Go back, or reload the page and try again.',
-  },
-}
 
 /** Big error number in each theme's own lettering. Sizes: phone 72px, tablet 104px, desktop 136px */
 const codeClass
@@ -37,9 +27,10 @@ export default function ErrorPage({ code = 404, title, description }: {
   title?: string
   description?: string
 }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
-  title ??= texts[code].title
-  description ??= texts[code].description
+  title ??= t(`errorPage.${code}.title`)
+  description ??= t(`errorPage.${code}.description`)
 
   // React Router keeps its own history index; 0 means this is the first page of the visit
   const canGoBack = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0
@@ -47,7 +38,7 @@ export default function ErrorPage({ code = 404, title, description }: {
   return (
     <section className='flex flex-col items-center py-10 text-center sm:py-16 lg:py-20' aria-labelledby='error-title'>
       <p className={codeClass} aria-hidden='true'>{code}</p>
-      <span className='sr-only'>{`Error ${code}`}</span>
+      <span className='sr-only'>{t('errorPage.label', { code })}</span>
 
       <h1 id='error-title' className={`mt-4 ${titleClass}`}>{title}</h1>
       <p className='mt-3 max-w-md text-muted lg:max-w-lg lg:text-lg'>{description}</p>
@@ -58,11 +49,11 @@ export default function ErrorPage({ code = 404, title, description }: {
           <svg className='size-4' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='3.2' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'>
             <path d='M19 12H5M11 6l-6 6 6 6' />
           </svg>
-          Go back
+          {t('common.goBack')}
         </Button>
         <ButtonLink to='/' variant='secondary'>
           <HomeIcon className='size-4' aria-hidden='true' />
-          Home
+          {t('common.home')}
         </ButtonLink>
       </div>
     </section>

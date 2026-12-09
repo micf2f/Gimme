@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Item } from '../../api/items.ts'
 import { useAppSettings } from '../../theme/settingsContext.ts'
 import type { ViewId } from '../../theme/themes.ts'
@@ -13,6 +14,7 @@ import MasonryGrid from './MasonryGrid.tsx'
  * Phone: heading on one line, the right side below. Tablet/desktop: all in one row.
  */
 export function WishlistHeading({ nickname, children }: { nickname: string | undefined, children?: ReactNode }) {
+  const { t } = useTranslation()
   const { themeDef } = useAppSettings()
   const ThemeIcon = themeDef.icons.theme
 
@@ -25,8 +27,7 @@ export function WishlistHeading({ nickname, children }: { nickname: string | und
               truncate clips overflow, so py/pr give script fonts (e.g. Pacifico's long f) room for
               their descenders and overhangs; bigger screens don't clip at all */}
           <span className='min-w-0 truncate py-[0.15em] pr-[0.08em] sm:overflow-visible sm:break-words sm:whitespace-normal'>
-            {nickname}
-            ’s wishlist
+            {t('wishlist.heading', { nickname })}
           </span>
         </h2>
       </div>
@@ -55,8 +56,9 @@ export function WishGrid({ items, view, onOpen, onReorder }: {
 
 /** Grey placeholders while the list loads */
 export function ListSkeleton() {
+  const { t } = useTranslation()
   return (
-    <div className='columns-2 gap-2 sm:columns-3 sm:gap-3 lg:columns-4 lg:gap-4 xl:columns-5' aria-busy='true' aria-label='Loading wishes'>
+    <div className='columns-2 gap-2 sm:columns-3 sm:gap-3 lg:columns-4 lg:gap-4 xl:columns-5' aria-busy='true' aria-label={t('wishlist.loading')}>
       {[1.2, 0.8, 1, 1.4, 0.9].map((aspect, i) => (
         <div
           key={i}
@@ -88,10 +90,14 @@ export function EmptyState({ title, text, children }: { title: string, text: str
 }
 
 /** "Hide reserved" is on and nothing is left */
-export function AllReserved({ onShow }: { onShow: () => void }) {
+export function AllReserved({ onShow, currency }: { onShow: () => void, currency?: string | null }) {
+  const { t } = useTranslation()
   return (
-    <EmptyState title='Every wish is reserved' text='All the wishes on this list are already taken.'>
-      <Button variant='secondary' onClick={onShow}>Show reserved wishes</Button>
+    <EmptyState
+      title={t('shared.allReservedTitle')}
+      text={currency ? t('shared.allReservedInCurrency', { currency }) : t('shared.allReservedText')}
+    >
+      <Button variant='secondary' onClick={onShow}>{t('shared.showReserved')}</Button>
     </EmptyState>
   )
 }

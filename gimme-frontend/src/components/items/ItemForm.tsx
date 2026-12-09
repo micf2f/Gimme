@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useTranslation } from 'react-i18next'
 import { InformationCircleIcon, LockClosedIcon } from '@heroicons/react/24/solid'
 import { ApiError } from '../../api/client.ts'
 import { fromMinorUnits, ITEM_LIMITS, itemImageSrc, itemsApi, type Item } from '../../api/items.ts'
 import { errorMessages, formOptions } from '../../forms/formHelpers.ts'
+import { locales } from '../../i18n/languages.ts'
+import { useAppSettings } from '../../theme/settingsContext.ts'
 import {
   currencyOptions,
   itemFormFields,
@@ -42,6 +45,10 @@ function initialValues(item?: Item): ItemFormInput {
 }
 
 export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props) {
+  const { t } = useTranslation()
+  const { language } = useAppSettings()
+  // Currency names in the language on screen
+  const currencies = useMemo(() => currencyOptions(locales[language]), [language])
   const isEdit = Boolean(item)
   const existingSrc = item ? itemImageSrc(item) : null
   // A reserved wish (the guest may already be buying it): the name stays, and the link once it has one
@@ -78,7 +85,7 @@ export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props)
 
   function showServerError(error: unknown, sentPhoto: boolean) {
     if (!(error instanceof ApiError)) {
-      setError('root.server', { type: 'server', message: 'Something went wrong' })
+      setError('root.server', { type: 'server', message: t('errors.unknown') })
       return
     }
     const fieldErrors = Object.entries(error.fieldErrors).filter(([, messages]) => messages?.length)
@@ -113,15 +120,13 @@ export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props)
       {reserved && (
         <div className='flex items-start gap-2.5 rounded-[min(var(--radius-control),0.75rem)] border border-accent/40 bg-accent/10 px-4 py-3 text-sm text-text'>
           <LockClosedIcon className='mt-0.5 size-4 shrink-0 text-accent burgundy:text-gold' aria-hidden='true' />
-          <p>
-            A friend has reserved this wish, so some fields can’t be changed now. We’ll let them know about other changes by email.
-          </p>
+          <p>{t('itemForm.reservedNotice')}</p>
         </div>
       )}
 
       <TextField
-        label='Name'
-        placeholder='e.g. Ceramic matcha set'
+        label={t('itemForm.name')}
+        placeholder={t('itemForm.namePlaceholder')}
         maxLength={ITEM_LIMITS.title + 20}
         autoFocus={!isEdit}
         locked={reserved}
@@ -130,25 +135,25 @@ export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props)
       />
 
       <TextField
-        label='Link to the shop'
-        labelNote={urlLocked ? undefined : 'optional'}
+        label={t('itemForm.url')}
+        labelNote={urlLocked ? undefined : t('common.optional')}
         type='url'
         inputMode='url'
         placeholder='https://'
         locked={urlLocked}
-        hint={reserved && !urlLocked ? 'You can add a link once. After that it stays as it is, and you can add an alternative one.' : undefined}
+        hint={reserved && !urlLocked ? t('itemForm.urlOnce') : undefined}
         {...register('url')}
         errors={errorMessages(errors.url)}
       />
 
       {showAltUrl && (
         <TextField
-          label='Alternative link'
-          labelNote='optional'
+          label={t('common.altLink')}
+          labelNote={t('common.optional')}
           type='url'
           inputMode='url'
           placeholder='https://'
-          hint='Found it somewhere else? Your friends will see it under the main link.'
+          hint={t('itemForm.altUrlHint')}
           {...register('altUrl')}
           errors={errorMessages(errors.altUrl)}
         />
@@ -157,16 +162,16 @@ export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props)
       {/* Price: amount + currency side by side. "12,99" turns into "12.99" while typing. */}
       <fieldset className='flex flex-col gap-1.5'>
         <legend className='mb-1.5 text-sm font-medium text-text'>
-          Price
+          {t('common.price')}
           {' '}
-          <span className='font-normal text-muted'>(optional, approximate)</span>
+          <span className='font-normal text-muted'>{t('itemForm.priceNote')}</span>
         </legend>
         <div className='flex gap-2'>
           <input
             type='text'
             inputMode='decimal'
-            placeholder='e.g. 49.99'
-            aria-label='Price amount'
+            placeholder={t('itemForm.pricePlaceholder')}
+            aria-label={t('itemForm.priceAmount')}
             aria-invalid={Boolean(errors.priceAmount)}
             {...priceField}
             onChange={(event) => {
@@ -182,15 +187,15 @@ export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props)
               and the code is drawn on top; the options get the real text colour back. */}
           <div className='relative w-24 shrink-0'>
             <select
-              aria-label='Currency'
+              aria-label={t('itemForm.currency')}
               {...register('currency')}
               className='h-11 w-full cursor-pointer rounded-control border border-border bg-surface px-3 text-transparent focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none funny:border-2'
             >
-              <optgroup label='Popular' className='text-text'>
-                {currencyOptions.popular.map(({ code, label }) => <option key={code} value={code} className='text-text'>{label}</option>)}
+              <optgroup label={t('itemForm.popular')} className='text-text'>
+                {currencies.popular.map(({ code, label }) => <option key={code} value={code} className='text-text'>{label}</option>)}
               </optgroup>
-              <optgroup label='All currencies' className='text-text'>
-                {currencyOptions.all.map(({ code, label }) => <option key={code} value={code} className='text-text'>{label}</option>)}
+              <optgroup label={t('common.allCurrencies')} className='text-text'>
+                {currencies.all.map(({ code, label }) => <option key={code} value={code} className='text-text'>{label}</option>)}
               </optgroup>
             </select>
             <span aria-hidden='true' className='pointer-events-none absolute inset-y-0 left-3 flex items-center text-text'>
@@ -208,9 +213,9 @@ export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props)
       <PhotoPicker value={photo} onChange={setPhoto} error={photoError} onError={setPhotoError} />
 
       <TextArea
-        label='Note'
-        labelNote='optional'
-        placeholder='Size, colour, anything that helps'
+        label={t('itemForm.note')}
+        labelNote={t('common.optional')}
+        placeholder={t('itemForm.notePlaceholder')}
         maxLength={ITEM_LIMITS.note + 50}
         {...register('note')}
         errors={errorMessages(errors.note)}
@@ -219,13 +224,13 @@ export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props)
       {!isEdit && (
         <p className='flex items-start gap-2 text-sm text-muted'>
           <InformationCircleIcon className='mt-0.5 size-4 shrink-0 text-accent burgundy:text-gold' aria-hidden='true' />
-          Once a friend reserves this wish, its name and link stay as they are, so they can find the right gift.
+          {t('itemForm.lockInfo')}
         </p>
       )}
 
       <div className='flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
-        <Button type='button' variant='secondary' onClick={onCancel}>Cancel</Button>
-        <Button type='submit' loading={isSubmitting}>{isEdit ? 'Save changes' : 'Add wish'}</Button>
+        <Button type='button' variant='secondary' onClick={onCancel}>{t('common.cancel')}</Button>
+        <Button type='submit' loading={isSubmitting}>{isEdit ? t('itemForm.saveChanges') : t('wishlist.add')}</Button>
       </div>
     </form>
   )

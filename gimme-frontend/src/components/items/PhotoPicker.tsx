@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ArrowPathIcon, LinkIcon, PhotoIcon, TrashIcon } from '@heroicons/react/24/solid'
 import { ITEM_LIMITS } from '../../api/items.ts'
 import type { PhotoState } from './photoState.ts'
@@ -27,6 +28,7 @@ function isWebUrl(value: string) {
  * or paste an image link (the server downloads it on save, so shops that block embedding still work).
  */
 export default function PhotoPicker({ value, onChange, error, onError }: Props) {
+  const { t } = useTranslation()
   const id = useId()
   const fileInput = useRef<HTMLInputElement>(null)
   const [linkText, setLinkText] = useState('')
@@ -48,11 +50,11 @@ export default function PhotoPicker({ value, onChange, error, onError }: Props) 
   function acceptFile(file: Blob | null | undefined) {
     if (!file) return
     if (!file.type.startsWith('image/')) {
-      onError('This file isn’t an image. Use JPG, PNG, WebP, GIF or AVIF')
+      onError(t('photo.notImage'))
       return
     }
     if (file.size > ITEM_LIMITS.imageBytes) {
-      onError('The photo is too large (max 5 MB)')
+      onError(t('photo.tooLarge'))
       return
     }
     onError(null)
@@ -81,7 +83,7 @@ export default function PhotoPicker({ value, onChange, error, onError }: Props) 
   function applyLink() {
     const url = linkText.trim()
     if (!isWebUrl(url)) {
-      onError('Enter a full image link starting with https://')
+      onError(t('photo.badLink'))
       return
     }
     onError(null)
@@ -106,9 +108,9 @@ export default function PhotoPicker({ value, onChange, error, onError }: Props) 
   return (
     <div className='flex flex-col gap-1.5'>
       <span id={`${id}-label`} className='text-sm font-medium text-text'>
-        Photo
+        {t('photo.label')}
         {' '}
-        <span className='font-normal text-muted'>(optional)</span>
+        <span className='font-normal text-muted'>{`(${t('common.optional')})`}</span>
       </span>
 
       <input
@@ -131,13 +133,13 @@ export default function PhotoPicker({ value, onChange, error, onError }: Props) 
                 {value.kind === 'url' && linkPreviewFailed
                   ? (
                       <p className='px-6 text-center text-sm text-muted'>
-                        No preview for this link. We’ll try to download the photo when you save.
+                        {t('photo.noPreview')}
                       </p>
                     )
                   : (
                       <img
                         src={src}
-                        alt='Selected photo'
+                        alt={t('photo.selected')}
                         className='max-h-full max-w-full object-contain'
                         onError={() => {
                           if (value.kind === 'url') setLinkPreviewFailed(true)
@@ -147,14 +149,12 @@ export default function PhotoPicker({ value, onChange, error, onError }: Props) 
               </div>
               {value.kind === 'url' && (
                 <p className='truncate text-xs text-muted' title={value.url}>
-                  From link:
-                  {' '}
-                  {value.url}
+                  {t('photo.fromLink', { url: value.url })}
                 </p>
               )}
               <div className='flex flex-wrap gap-2'>
-                <PickerButton onClick={() => fileInput.current?.click()} icon={ArrowPathIcon}>Choose another</PickerButton>
-                <PickerButton onClick={remove} icon={TrashIcon} danger>Remove photo</PickerButton>
+                <PickerButton onClick={() => fileInput.current?.click()} icon={ArrowPathIcon}>{t('photo.chooseAnother')}</PickerButton>
+                <PickerButton onClick={remove} icon={TrashIcon} danger>{t('photo.remove')}</PickerButton>
               </div>
             </div>
           )
@@ -179,15 +179,11 @@ export default function PhotoPicker({ value, onChange, error, onError }: Props) 
                   onClick={() => fileInput.current?.click()}
                   className='cursor-pointer text-sm font-semibold text-accent underline-offset-4 hover:underline burgundy:text-gold'
                 >
-                  Choose a photo
+                  {t('photo.choose')}
                 </button>
                 <p className='text-xs text-muted'>
-                  <span className='hidden sm:inline'>
-                    or drag it here, or paste a screenshot (
-                    {isMac ? '⌘' : 'Ctrl'}
-                    +V)
-                  </span>
-                  <span className='sm:hidden'>from your gallery or camera</span>
+                  <span className='hidden sm:inline'>{t('photo.dropOrPaste', { keys: `${isMac ? '⌘' : 'Ctrl'}+V` })}</span>
+                  <span className='sm:hidden'>{t('photo.fromGallery')}</span>
                 </p>
               </div>
 
@@ -206,8 +202,8 @@ export default function PhotoPicker({ value, onChange, error, onError }: Props) 
                         applyLink()
                       }
                     }}
-                    placeholder='…or paste an image link'
-                    aria-label='Image link'
+                    placeholder={t('photo.linkPlaceholder')}
+                    aria-label={t('photo.linkLabel')}
                     className='h-11 w-full rounded-control border border-border bg-surface pr-3 pl-9 text-sm text-text placeholder:text-muted/70 focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none funny:border-2'
                   />
                 </div>
@@ -217,11 +213,11 @@ export default function PhotoPicker({ value, onChange, error, onError }: Props) 
                   disabled={!linkText.trim()}
                   className='h-11 shrink-0 cursor-pointer rounded-control border border-border bg-surface px-4 text-sm font-semibold text-text transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 funny:border-2'
                 >
-                  Use link
+                  {t('photo.useLink')}
                 </button>
               </div>
               <p className='text-xs text-muted'>
-                Right-click a photo in the shop → “Copy image address”. Page links won’t work.
+                {t('photo.linkTip')}
               </p>
             </div>
           )}

@@ -1,5 +1,6 @@
 import type { CSSProperties, Ref } from 'react'
 import type { DraggableSyntheticListeners } from '@dnd-kit/core'
+import { useTranslation } from 'react-i18next'
 import { displayAspect, formatPrice, hostname, itemImageSrc, type Item } from '../api/items.ts'
 import { useAppSettings } from '../theme/settingsContext.ts'
 import { wishTitleClass, wishTitleGridClass } from './items/titleStyles.ts'
@@ -79,18 +80,20 @@ export function WishPhoto({ item, className = '', showTitle = false }: { item: I
  * (a <button> may only hold inline content), and it sits above the theme decorations so every pixel is clickable
  */
 function OpenButton({ item, onOpen }: { item: Item, onOpen: Props['onOpen'] }) {
+  const { t } = useTranslation()
   return (
     <button
       type='button'
       onClick={() => onOpen(item)}
       aria-haspopup='dialog'
-      aria-label={`${item.title}${item.isReserved ? ' (reserved)' : ''}: show details`}
+      aria-label={t(item.isReserved ? 'wish.showDetailsReserved' : 'wish.showDetails', { title: item.title })}
       className='absolute inset-0 z-[4] cursor-pointer rounded-[inherit] focus-visible:outline-offset-[-3px]'
     />
   )
 }
 
 export default function WishItem({ item, view, onOpen, style, measureRef, dragListeners, dragging = false }: Props) {
+  const { t } = useTranslation()
   const { themeDef } = useAppSettings()
   const { link: LinkIcon, price: PriceIcon } = themeDef.icons
   // Photo and card views keep each photo's proportions; no photo → square placeholder
@@ -107,7 +110,7 @@ export default function WishItem({ item, view, onOpen, style, measureRef, dragLi
   if (view === 'photo') {
     return (
       <article
-        title={item.isReserved ? `${item.title} (reserved)` : item.title}
+        title={item.isReserved ? t('wish.reservedSuffix', { title: item.title }) : item.title}
         data-view='photo'
         data-reserved={item.isReserved || undefined}
         className={`${cardBase} block${dragClass}`}
@@ -150,7 +153,7 @@ export default function WishItem({ item, view, onOpen, style, measureRef, dragLi
             <PriceIcon className='size-3 shrink-0 text-accent sm:size-3.5 lg:size-4' aria-hidden='true' />
             {item.price
               ? <span className='font-semibold text-text'>{formatPrice(item.price)}</span>
-              : <span className='text-muted italic'>No price</span>}
+              : <span className='text-muted italic'>{t('wish.noPrice')}</span>}
           </p>
           {item.isReserved && <ReservedNote />}
         </div>
@@ -175,7 +178,7 @@ export default function WishItem({ item, view, onOpen, style, measureRef, dragLi
           <PriceIcon className='size-4 shrink-0 text-accent sm:size-5' aria-hidden='true' />
           {item.price
             ? <span className='font-semibold text-text'>{formatPrice(item.price)}</span>
-            : <span className='text-muted italic'>No price</span>}
+            : <span className='text-muted italic'>{t('wish.noPrice')}</span>}
         </p>
         {item.isReserved && <ReservedNote />}
         {/* Plain text: the whole card opens the details, the real link is "Show in shop" there */}
@@ -183,7 +186,7 @@ export default function WishItem({ item, view, onOpen, style, measureRef, dragLi
           <LinkIcon className='size-4 shrink-0' aria-hidden='true' />
           {item.url
             ? <span className='truncate'>{hostname(item.url)}</span>
-            : <span className='italic'>No link</span>}
+            : <span className='italic'>{t('wish.noLink')}</span>}
         </p>
       </div>
       <OpenButton item={item} onOpen={onOpen} />

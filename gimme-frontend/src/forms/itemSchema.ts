@@ -1,9 +1,11 @@
 import { z } from 'zod'
 import { currencyDigits, ITEM_LIMITS, toMinorUnits, type ItemFields } from '../api/items.ts'
+import { messageKey } from '../i18n/messages.ts'
 
 /**
  * Item form, mirroring gimme-backend/src/validation/itemSchemas.ts (the backend stays the source of truth).
  * Every input is a string here; `toItemFields` turns valid values into what the API wants.
+ * Messages are translation keys (src/lang), translated when shown (see i18n/messages.ts).
  */
 
 function isWebUrl(value: string) {
@@ -19,22 +21,22 @@ const title = z.string()
   .trim()
   .transform(value => value.replace(/\s+/g, ' '))
   .pipe(z.string()
-    .min(1, 'Give your wish a name')
-    .max(ITEM_LIMITS.title, `Name must be at most ${ITEM_LIMITS.title} characters`))
+    .min(1, 'errors.titleRequired')
+    .max(ITEM_LIMITS.title, messageKey('errors.titleTooLongMax', { max: ITEM_LIMITS.title })))
 
 const url = z.string()
   .trim()
-  .max(ITEM_LIMITS.url, `Link must be at most ${ITEM_LIMITS.url} characters`)
-  .refine(value => value === '' || isWebUrl(value), 'Enter a full link starting with https://')
+  .max(ITEM_LIMITS.url, messageKey('errors.linkTooLongMax', { max: ITEM_LIMITS.url }))
+  .refine(value => value === '' || isWebUrl(value), 'errors.linkInvalid')
 
 // Comma is already turned into a dot while typing (see ItemForm)
 const priceAmount = z.string()
   .trim()
-  .refine(value => value === '' || /^\d+(\.\d+)?$/.test(value), 'Enter a number, e.g. 25 or 12.99')
+  .refine(value => value === '' || /^\d+(\.\d+)?$/.test(value), 'errors.priceInvalid')
 
 const note = z.string()
   .trim()
-  .max(ITEM_LIMITS.note, `Note must be at most ${ITEM_LIMITS.note} characters`)
+  .max(ITEM_LIMITS.note, messageKey('errors.noteTooLongMax', { max: ITEM_LIMITS.note }))
 
 export const itemFormSchema = z.object({
   title,
@@ -55,10 +57,12 @@ export const itemFormSchema = z.object({
       ctx.addIssue({
         code: 'custom',
         path: ['priceAmount'],
-        message: digits === 0 ? `${currency} has no cents: enter a whole number` : `Use at most ${digits} digits after the dot`,
+        message: digits === 0
+          ? messageKey('errors.priceNoCents', { currency })
+          : messageKey('errors.priceDecimals', { digits }),
       })
     } else if (toMinorUnits(value, currency) > ITEM_LIMITS.priceAmount) {
-      ctx.addIssue({ code: 'custom', path: ['priceAmount'], message: 'That price is too large' })
+      ctx.addIssue({ code: 'custom', path: ['priceAmount'], message: 'errors.priceTooLarge' })
     }
   })
 
@@ -84,12 +88,14 @@ const LAST_CURRENCY_KEY = 'gimme:currency'
 /** Shown first in the dropdown */
 const POPULAR = ['USD', 'EUR', 'GBP', 'UAH', 'PLN', 'CZK', 'CHF', 'CAD', 'AUD', 'JPY']
 
-const displayNames = new Intl.DisplayNames(['en'], { type: 'currency' })
-const option = (code: string) => ({ code, label: `${code} · ${displayNames.of(code) ?? code}` })
-
-export const currencyOptions = {
-  popular: POPULAR.map(option),
-  all: Intl.supportedValuesOf('currency').filter(code => !POPULAR.includes(code)).map(option),
+/** "UAH · Ukrainian Hryvnia", with the currency names in the given locale (the language on screen) */
+export function currencyOptions(locale: string) {
+  const displayNames = new Intl.DisplayNames([locale], { type: 'currency' })
+  const option = (code: string) => ({ code, label: `${code} · ${displayNames.of(code) ?? code}` })
+  return {
+    popular: POPULAR.map(option),
+    all: Intl.supportedValuesOf('currency').filter(code => !POPULAR.includes(code)).map(option),
+  }
 }
 
 /** The currency used last time, so people with one currency never have to pick it again */

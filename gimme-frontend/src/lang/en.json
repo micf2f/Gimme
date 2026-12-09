@@ -1,0 +1,436 @@
+{
+  "common": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "back": "Back",
+    "home": "Home",
+    "done": "Done",
+    "tryAgain": "Try again",
+    "goBack": "Go back",
+    "logIn": "Log in",
+    "optional": "optional",
+    "close": "Close",
+    "email": "Email",
+    "password": "Password",
+    "emailPlaceholder": "you@example.com",
+    "nickname": "Nickname",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "justAMoment": "Just a moment",
+    "loading": "Loading",
+    "openMyWishlist": "Open my wishlist",
+    "linkIncomplete": "Link is incomplete",
+    "linkIncompleteText": "Open the link from the email again. If it still doesn’t work, copy the whole link into the address bar.",
+    "atLeast8": "At least 8 characters",
+    "nicknameHint": "Friends will see it on your list, e.g. “Anna’s wishlist”",
+    "linkCopied": "Link copied!",
+    "copyFailed": "Couldn’t copy the link",
+    "price": "Price",
+    "allCurrencies": "All currencies",
+    "altLink": "Alternative link"
+  },
+  "languages": {
+    "en": "English",
+    "ru": "Русский",
+    "uk": "Українська"
+  },
+  "themes": {
+    "mono": "Minimalistic",
+    "cat": "Kitty",
+    "sky": "Cloudy",
+    "pink": "Rose",
+    "funny": "Confetti",
+    "forest": "Matcha",
+    "burgundy": "Burgundy",
+    "neon": "Neon",
+    "strict": "Midnight"
+  },
+  "views": {
+    "photo": "Photos only",
+    "card": "Photos with titles",
+    "list": "List",
+    "current": "View: {{view}}. Change view",
+    "change": "Change view",
+    "choose": "Choose view"
+  },
+  "header": {
+    "changeTheme": "Change theme",
+    "changeLanguage": "Change language"
+  },
+  "account": {
+    "menu": "Account menu",
+    "account": "Account",
+    "share": "Share wishlist",
+    "editNickname": "Edit nickname",
+    "language": "Language",
+    "logOut": "Log out",
+    "deleteAccount": "Delete account"
+  },
+  "nickname": {
+    "description": "Friends see it on your list, e.g. “Anna’s wishlist”."
+  },
+  "deleteAccount": {
+    "title": "Delete your account?",
+    "warningStrong": "This can’t be undone.",
+    "warning": "Everything is deleted permanently and can’t be restored later, not even by us.",
+    "youWillLose": "You will lose:",
+    "losses": {
+      "account": "Your account and login",
+      "wishlist": "Your wishlist and every wish in it",
+      "links": "Links you shared: friends won’t be able to open your list anymore",
+      "reservations": "Gifts your friends reserved for you"
+    },
+    "yes": "Yes, delete my account",
+    "passwordTitle": "Confirm with your password",
+    "passwordText": "Last step: enter your password to delete your account for good.",
+    "deleteForever": "Delete forever"
+  },
+  "notifications": {
+    "label": "Email notifications",
+    "hint": "Get an email when someone reserves one of your wishes or cancels a reservation. We never say who.",
+    "confirmFirst": "Confirm your email first: open the link we sent to <email>{{email}}</email>.",
+    "checkSpam": "Can’t find it? Check your spam folder. You can ask for a new link {{when}}.",
+    "todayAt": "today at {{time}}",
+    "sendAgain": "Send again",
+    "linksLeft_one": "({{count}} more link today)",
+    "linksLeft_other": "({{count}} more links today)"
+  },
+  "verifyEmail": {
+    "confirmedTitle": "Email confirmed",
+    "on": "Notifications are on. We’ll email you when someone reserves one of your wishes or cancels a reservation, never saying who.",
+    "off": "Notifications are off right now. Turn them on any time in your account menu; it’s instant from now on.",
+    "failedTitle": "Couldn’t confirm your email",
+    "newLink": "Need a new link? Turn email notifications off and on again in your account menu, or press “Send again” there.",
+    "working": "Confirming…"
+  },
+  "login": {
+    "title": "Welcome back",
+    "subtitle": "Log in to see your wishlist",
+    "newHere": "New to Gimme?",
+    "createAccount": "Create an account",
+    "passwordChanged": "Your password was changed. Log in with the new one.",
+    "forgot": "Forgot password?"
+  },
+  "register": {
+    "title": "Create your wishlist",
+    "subtitle": "One minute, and your list is ready to share",
+    "haveAccount": "Already have an account?",
+    "nicknamePlaceholder": "Anna Meow",
+    "theme": "Theme",
+    "themeHint": "How your wishlist looks to you and your friends. You can change it any time.",
+    "languageHint": "For the app and your emails. Friends see your wishlist in it too.",
+    "submit": "Create account"
+  },
+  "forgot": {
+    "title": "Forgot your password?",
+    "subtitle": "Enter your email and we’ll send you a link to set a new one",
+    "remembered": "Remembered it?",
+    "backToLogin": "Back to log in",
+    "submit": "Send reset link",
+    "tooMany": "Too many attempts. Please wait a few minutes and try again.",
+    "sentTitle": "Check your inbox",
+    "sentText": "If an account exists for <email>{{email}}</email>, we’ve sent a link to reset the password. It’s valid for 1 hour.",
+    "spam": "Don’t see it? Check your spam folder.",
+    "limit": "You can ask for up to 3 reset links a day (the first one + 2 resends); only the newest one works.",
+    "differentEmail": "Use a different email"
+  },
+  "reset": {
+    "incompleteText": "Open the link from the email again, or request a new one.",
+    "requestNew": "Request a new link",
+    "title": "Set a new password",
+    "subtitle": "You’ll be logged out on all devices",
+    "newPassword": "New password",
+    "repeat": "Repeat password",
+    "submit": "Save password"
+  },
+  "errorPage": {
+    "404": {
+      "title": "Page not found",
+      "description": "This page doesn’t exist or was moved. Check the link, or go back to where you were."
+    },
+    "500": {
+      "title": "Something went wrong",
+      "description": "Gimme ran into an unexpected problem while showing this page. Go back, or reload the page and try again."
+    },
+    "label": "Error {{code}}"
+  },
+  "preview": {
+    "badge": "Wishlists made simple",
+    "heading": "Get the gifts you <accent>actually want</accent>",
+    "intro": "Gimme keeps all your wishes in one beautiful list. Share it with the people you love, and they can quietly reserve a gift, so there are no duplicates and no awkward guessing.",
+    "create": "Create my wishlist",
+    "haveAccount": "I have an account",
+    "free": "Free. Your friends don’t need to sign up.",
+    "howItWorks": "How it works",
+    "step": "Step {{n}}",
+    "steps": {
+      "collect": {
+        "title": "Collect your wishes",
+        "text": "Save anything you’d love to get: a link, a photo and a price. Up to 30 wishes in one list."
+      },
+      "share": {
+        "title": "Share one link",
+        "text": "Send your list to friends and family. They don’t need an account to open it."
+      },
+      "reserve": {
+        "title": "No double gifts",
+        "text": "Friends reserve what they’ll buy, so nobody brings the same thing. You won’t see who, so it stays a surprise."
+      }
+    },
+    "readyTitle": "Ready to make your list?",
+    "readyText": "It takes less than a minute. Your empty wishlist is waiting for you.",
+    "getStarted": "Get started",
+    "demo": [
+      "Ceramic matcha set",
+      "Wireless noise-cancelling headphones",
+      "Vintage film camera",
+      "Linen bed sheets, sage green",
+      "Hiking backpack 30L",
+      "Mechanical keyboard"
+    ]
+  },
+  "wishlist": {
+    "heading": "{{nickname}}’s wishlist",
+    "count": "{{count}} / {{limit}} wishes",
+    "countTitle": "Up to {{limit}} wishes per list",
+    "add": "Add wish",
+    "full": "A wishlist holds up to {{limit}} wishes. Remove one to add another.",
+    "emptyTitle": "You don’t have any wishes yet",
+    "emptyText": "Add things you’d love to get, then share the list with friends.",
+    "addFirst": "Add your first wish",
+    "reorderFailed": "Couldn’t save the new order",
+    "share": "Share wishlist: copy link",
+    "shareTitle": "Copy a link to share with friends",
+    "loading": "Loading wishes"
+  },
+  "shared": {
+    "notFoundText": "This link doesn’t lead to a wishlist. Check that it was copied in full, or ask your friend to send it again.",
+    "wishes_one": "{{count}} wish",
+    "wishes_other": "{{count}} wishes",
+    "free_one": "{{free}} of {{count}} wish still free",
+    "free_other": "{{free}} of {{count}} wishes still free",
+    "emptyTitle": "No wishes here yet",
+    "emptyText": "Nothing on {{nickname}}’s list yet. Check back later!",
+    "ownBanner": "This is your wishlist, shown the way your friends see it.",
+    "backToMine": "Back to my wishlist",
+    "allReservedTitle": "Every wish is reserved",
+    "allReservedText": "All the wishes on this list are already taken.",
+    "showReserved": "Show reserved wishes",
+    "allReservedInCurrency": "All the wishes in {{currency}} are already taken."
+  },
+  "toolbar": {
+    "label": "Sort and filter wishes",
+    "date": "Date",
+    "newest": "Newest first",
+    "oldest": "Oldest first",
+    "priceAsc": "Price: low to high",
+    "priceDesc": "Price: high to low",
+    "hideReserved": "Hide reserved",
+    "changeOrder": "Click to change the order",
+    "sortBy": "Sort by {{what}}",
+    "all": "All",
+    "currencyTitle": "Show prices in one currency",
+    "currencyLabel": "Currency: {{currency}}"
+  },
+  "wish": {
+    "noPrice": "No price",
+    "noLink": "No link",
+    "noNote": "No note",
+    "reservedSuffix": "{{title}} (reserved)",
+    "showDetails": "{{title}}: show details",
+    "showDetailsReserved": "{{title}} (reserved): show details",
+    "showInShop": "Show in shop",
+    "added": "Added <date>{{date}}</date>",
+    "reservedByFriend": "A friend has reserved this wish. You won’t find out who. It’s a surprise!",
+    "edit": "Edit",
+    "remove": "Remove from wishlist",
+    "ownWish": "This is your own wish, you can’t reserve it.",
+    "taken": "Someone has already reserved this wish. Maybe another one from the list would make a lovely gift?",
+    "reserve": "Reserve this gift",
+    "addTitle": "Add a wish",
+    "editTitle": "Edit wish"
+  },
+  "status": {
+    "pink": {
+      "reserved": "Taken ♥",
+      "free": "Still free"
+    },
+    "funny": {
+      "reserved": "Taken!",
+      "free": "Up for grabs"
+    },
+    "neon": {
+      "reserved": "status: reserved",
+      "free": "status: free"
+    },
+    "sky": {
+      "reserved": "On its way",
+      "free": "Still free"
+    },
+    "cat": {
+      "reserved": "Claimed",
+      "free": "Still free"
+    },
+    "reserved": "Reserved",
+    "free": "Available"
+  },
+  "reservedNote": {
+    "pink": "already taken ♥",
+    "funny": "Someone got this one!",
+    "neon": "> status: reserved",
+    "sky": "Someone has this covered",
+    "burgundy": "Reserved with love",
+    "cat": "Claimed · paws off"
+  },
+  "reservedBadge": {
+    "pink": "taken!",
+    "funny": "TAKEN!",
+    "neon": "reserved",
+    "mono": "RESERVED"
+  },
+  "remove": {
+    "title": "Remove this wish?",
+    "reservedQuestion": "A friend has reserved “<title>{{title}}</title>”. Why are you removing it?",
+    "why": "Why are you removing it?",
+    "gifted": "It was gifted",
+    "giftedText": "The wish moves to your archive. Your friend won’t get an email.",
+    "changedMind": "I changed my mind",
+    "changedMindText": "The wish is removed, and we’ll let your friend know by email that it’s no longer on your list.",
+    "confirm": "Remove “<title>{{title}}</title>” from your wishlist? This can’t be undone.",
+    "archive": "Move to archive",
+    "remove": "Remove"
+  },
+  "itemForm": {
+    "reservedNotice": "A friend has reserved this wish, so some fields can’t be changed now. We’ll let them know about other changes by email.",
+    "name": "Name",
+    "namePlaceholder": "e.g. Ceramic matcha set",
+    "url": "Link to the shop",
+    "urlOnce": "You can add a link once. After that it stays as it is, and you can add an alternative one.",
+    "altUrlHint": "Found it somewhere else? Your friends will see it under the main link.",
+    "priceNote": "(optional, approximate)",
+    "pricePlaceholder": "e.g. 49.99",
+    "priceAmount": "Price amount",
+    "currency": "Currency",
+    "popular": "Popular",
+    "note": "Note",
+    "notePlaceholder": "Size, colour, anything that helps",
+    "lockInfo": "Once a friend reserves this wish, its name and link stay as they are, so they can find the right gift.",
+    "saveChanges": "Save changes"
+  },
+  "photo": {
+    "label": "Photo",
+    "notImage": "This file isn’t an image. Use JPG, PNG, WebP, GIF or AVIF",
+    "tooLarge": "The photo is too large (max 5 MB)",
+    "badLink": "Enter a full image link starting with https://",
+    "noPreview": "No preview for this link. We’ll try to download the photo when you save.",
+    "selected": "Selected photo",
+    "fromLink": "From link: {{url}}",
+    "chooseAnother": "Choose another",
+    "remove": "Remove photo",
+    "choose": "Choose a photo",
+    "dropOrPaste": "or drag it here, or paste a screenshot ({{keys}})",
+    "fromGallery": "from your gallery or camera",
+    "linkPlaceholder": "…or paste an image link",
+    "linkLabel": "Image link",
+    "useLink": "Use link",
+    "linkTip": "Right-click a photo in the shop → “Copy image address”. Page links won’t work."
+  },
+  "reserve": {
+    "points": {
+      "confirm": "We’ll email you a link. The gift is reserved only after you confirm it there, until then someone else can still take it.",
+      "cancel": "You can cancel any time with the link in the email.",
+      "anonymous": "Nobody will know it was you, not even the owner."
+    },
+    "yourEmail": "Your email",
+    "submit": "Send confirmation link",
+    "sentTo": "We sent a link to <email>{{email}}</email>.",
+    "sentText": "Open it to confirm the reservation. It works for 24 hours. Until you confirm, someone else can still reserve this gift.",
+    "spam": "No email? Check the spam folder."
+  },
+  "reservationLink": {
+    "openList": "Open {{nickname}}’s wishlist",
+    "reservedTitle": "It’s reserved for you!",
+    "reservedText": "<title>{{title}}</title> is yours to give. {{nickname}} will see that it’s taken, but never by whom. We emailed you a link to cancel if you change your mind.",
+    "failedTitle": "Couldn’t reserve",
+    "working": "Reserving…",
+    "cancelledTitle": "Reservation cancelled",
+    "cancelledText": "<title>{{title}}</title> is free again, so someone else can reserve it.",
+    "giftedTitle": "Already gifted 🎉",
+    "giftedText": "<title>{{title}}</title> from {{nickname}}’s wishlist has already been gifted, so there’s nothing to cancel.",
+    "nothingTitle": "Nothing to cancel",
+    "cancelTitle": "Cancel your reservation?",
+    "cancelWish": "<title>{{title}}</title> from {{nickname}}’s wishlist.",
+    "cancelText": "The gift becomes free again and anyone can reserve it. Changed your mind? Just close this page.",
+    "cancelButton": "Cancel reservation"
+  },
+  "errors": {
+    "unknown": "Something went wrong",
+    "network": "Can’t reach the server. Check your connection and try again.",
+    "invalidField": "Check this field",
+    "validationFailed": "Some fields need fixing",
+    "tooManyRequests": "Too many requests. Please wait a few minutes and try again.",
+    "notFound": "Not found",
+    "serverError": "Something went wrong on our side. Please try again.",
+    "alreadyExists": "This already exists",
+    "notAuthenticated": "Please log in again",
+    "sessionExpired": "Your session has expired. Please log in again",
+    "invalidCredentials": "Invalid email or password",
+    "emailTaken": "Email is already registered",
+    "emailTooLong": "Email must be at most 254 characters",
+    "emailInvalid": "Enter a valid email",
+    "passwordRequired": "Enter your password",
+    "passwordTooShort": "Password must be at least 8 characters",
+    "passwordTooLong": "Password is too long",
+    "nicknameTooShort": "Nickname must be at least 2 characters",
+    "nicknameTooLong": "Nickname must be at most 30 characters",
+    "unknownTheme": "Unknown theme",
+    "unknownLanguage": "Unknown language",
+    "nothingToUpdate": "Nothing to update",
+    "resetLinkInvalid": "This reset link is invalid or has expired. Request a new one",
+    "userNotFound": "Account not found",
+    "tooManyLinks": "You’ve asked for new links too many times today. Check your spam folder, or try again tomorrow",
+    "wrongPassword": "Wrong password",
+    "linkExpired": "This link has expired or was already used",
+    "invalidRequest": "Something’s wrong with this request. Reload the page and try again",
+    "invalidUpload": "Couldn’t upload the photo. Try another one",
+    "imageTooLarge": "The image is too large (max 5 MB)",
+    "unsupportedImage": "This file is not a supported image (use JPG, PNG, WebP, GIF or AVIF)",
+    "imageDownloadFailed": "Couldn’t download the image from this link",
+    "imagePrivateAddress": "This link points to a private address",
+    "imageLinkIsPage": "This link opens a web page, not an image. Right-click the photo → “Copy image address”, or paste a screenshot",
+    "imageNotFound": "Image not found",
+    "wishNotFound": "This wish doesn’t exist anymore",
+    "wishJustReserved": "A guest has just reserved this wish. Reload the page and try again",
+    "listChanged": "Your list has changed meanwhile. Reload the page and try again",
+    "wishLimit": "A wishlist can have at most {{max}} wishes",
+    "reservedNameLocked": "The name of a reserved wish can’t be changed",
+    "reservedLinkLocked": "The link of a reserved wish can’t be changed. Add an alternative link instead",
+    "removeReasonRequired": "This wish is reserved by a guest. Choose why you’re removing it",
+    "titleRequired": "Give your wish a name",
+    "titleTooLong": "The name is too long",
+    "linkTooLong": "The link is too long",
+    "linkInvalid": "Enter a full link starting with https://",
+    "noteTooLong": "The note is too long",
+    "priceInvalid": "Enter a number, e.g. 25 or 12.99",
+    "priceNegative": "The price can’t be negative",
+    "priceTooLarge": "That price is too large",
+    "unknownCurrency": "Unknown currency",
+    "ownWish": "You can’t reserve wishes from your own list",
+    "alreadyReserved": "Someone has already reserved this wish",
+    "wishGone": "This wish is no longer on the list",
+    "alreadyGifted": "This wish has already been gifted, so there’s nothing to cancel",
+    "wishlistNotFound": "Wishlist not found",
+    "alreadyReservedByYou": "You’ve already reserved this wish",
+    "reservationLimit": "You can reserve up to {{max}} wishes from one list",
+    "alreadyCancelled": "This reservation was already cancelled",
+    "emailRequired": "Enter your email",
+    "repeatPassword": "Repeat the password",
+    "passwordsDiffer": "Passwords don’t match",
+    "deletePassword": "Enter your password to confirm",
+    "titleTooLongMax": "Name must be at most {{max}} characters",
+    "linkTooLongMax": "Link must be at most {{max}} characters",
+    "priceNoCents": "{{currency}} has no cents: enter a whole number",
+    "priceDecimals": "Use at most {{digits}} digits after the dot",
+    "noteTooLongMax": "Note must be at most {{max}} characters"
+  }
+}

@@ -12,9 +12,9 @@ export type ThemeIcons = {
   price: Icon
 }
 
+/** Theme names are translated: `themes.<id>` in src/lang */
 export type ThemeDef = {
   id: ThemeId
-  label: string
   /** Colors shown as dots in the theme picker */
   swatch: [string, string, string]
   icons: ThemeIcons
@@ -23,7 +23,6 @@ export type ThemeDef = {
 export const themes: ThemeDef[] = [
   {
     id: 'mono',
-    label: 'Minimalistic',
     swatch: ['#ffffff', '#111111', '#a8844a'],
     icons: {
       theme: Solid.StarIcon,
@@ -33,7 +32,6 @@ export const themes: ThemeDef[] = [
   },
   {
     id: 'cat',
-    label: 'Kitty',
     swatch: ['#f4ebdf', '#fffaf2', '#3b3431'],
     icons: {
       theme: Solid.BookmarkIcon,
@@ -43,7 +41,6 @@ export const themes: ThemeDef[] = [
   },
   {
     id: 'sky',
-    label: 'Cloudy',
     swatch: ['#cfe8f9', '#ffffff', '#2f8fd8'],
     icons: {
       theme: Solid.CloudIcon,
@@ -53,7 +50,6 @@ export const themes: ThemeDef[] = [
   },
   {
     id: 'pink',
-    label: 'Rose',
     swatch: ['#fff0f5', '#f9a8d4', '#ec4899'],
     icons: {
       theme: Solid.HeartIcon,
@@ -63,7 +59,6 @@ export const themes: ThemeDef[] = [
   },
   {
     id: 'funny',
-    label: 'Confetti',
     swatch: ['#ef4623', '#ffd23f', '#3bceac'],
     icons: {
       theme: Solid.CakeIcon,
@@ -73,7 +68,6 @@ export const themes: ThemeDef[] = [
   },
   {
     id: 'forest',
-    label: 'Matcha',
     swatch: ['#ece4d6', '#4d5a3c', '#34372a'],
     icons: {
       theme: Solid.SunIcon,
@@ -83,7 +77,6 @@ export const themes: ThemeDef[] = [
   },
   {
     id: 'burgundy',
-    label: 'Burgundy',
     swatch: ['#1a050c', '#33101c', '#d6b27c'],
     icons: {
       theme: Solid.SparklesIcon,
@@ -93,7 +86,6 @@ export const themes: ThemeDef[] = [
   },
   {
     id: 'neon',
-    label: 'Neon',
     swatch: ['#0b0b14', '#22d3ee', '#a855f7'],
     icons: {
       theme: Solid.BoltIcon,
@@ -103,7 +95,6 @@ export const themes: ThemeDef[] = [
   },
   {
     id: 'strict',
-    label: 'Midnight',
     swatch: ['#0f1115', '#2a2f3a', '#7aa2d6'],
     icons: {
       theme: Solid.MoonIcon,
@@ -121,12 +112,6 @@ export const viewIcons: Record<ViewId, Icon> = {
   photo: Solid.PhotoIcon,
   card: Solid.Squares2X2Icon,
   list: Solid.QueueListIcon,
-}
-
-export const viewLabels: Record<ViewId, string> = {
-  photo: 'Photos only',
-  card: 'Photos with titles',
-  list: 'List',
 }
 
 export function getTheme(id: ThemeId): ThemeDef {

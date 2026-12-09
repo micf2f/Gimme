@@ -1,11 +1,13 @@
 import { useCallback, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { CheckIcon } from '@heroicons/react/24/solid'
 import { useAppSettings } from '../theme/settingsContext.ts'
-import { viewIcons, viewIds, viewLabels, type ViewId } from '../theme/themes.ts'
+import { viewIcons, viewIds, type ViewId } from '../theme/themes.ts'
 import { useDismiss } from '../utils/useDismiss.ts'
 
 /** Phones: one compact button with the current view's icon that opens a small menu */
 function CompactViewSwitcher({ view, setView }: { view: ViewId, setView: (v: ViewId) => void }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const close = useCallback(() => setOpen(false), [])
@@ -18,8 +20,8 @@ function CompactViewSwitcher({ view, setView }: { view: ViewId, setView: (v: Vie
         type='button'
         aria-haspopup='menu'
         aria-expanded={open}
-        aria-label={`View: ${viewLabels[view]}. Change view`}
-        title='Change view'
+        aria-label={t('views.current', { view: t(`views.${view}`) })}
+        title={t('views.change')}
         onClick={() => setOpen(o => !o)}
         className='inline-flex size-11 cursor-pointer items-center justify-center rounded-control border border-border bg-surface text-accent transition-colors hover:bg-surface-2 funny:border-2 funny:shadow-card burgundy:text-gold'
       >
@@ -29,7 +31,7 @@ function CompactViewSwitcher({ view, setView }: { view: ViewId, setView: (v: Vie
       {open && (
         <ul
           role='menu'
-          aria-label='Choose view'
+          aria-label={t('views.choose')}
           className='absolute right-0 z-30 mt-2 w-52 overflow-hidden rounded-card border border-border bg-surface p-1.5 shadow-card funny:border-2'
         >
           {viewIds.map((id) => {
@@ -50,7 +52,7 @@ function CompactViewSwitcher({ view, setView }: { view: ViewId, setView: (v: Vie
                   }`}
                 >
                   <Icon className='size-4 shrink-0' aria-hidden='true' />
-                  <span className='flex-1'>{viewLabels[id]}</span>
+                  <span className='flex-1'>{t(`views.${id}`)}</span>
                   <CheckIcon className={`size-4 shrink-0 text-accent burgundy:text-gold ${active ? '' : 'invisible'}`} aria-hidden='true' />
                 </button>
               </li>
@@ -64,10 +66,11 @@ function CompactViewSwitcher({ view, setView }: { view: ViewId, setView: (v: Vie
 
 /** Tablet / desktop: all three views side by side */
 function SegmentedViewSwitcher({ view, setView }: { view: ViewId, setView: (v: ViewId) => void }) {
+  const { t } = useTranslation()
   return (
     <div
       role='group'
-      aria-label='Choose view'
+      aria-label={t('views.choose')}
       className='hidden items-center gap-1 rounded-control border border-border bg-surface p-1 sm:flex funny:border-2'
     >
       {viewIds.map((id) => {
@@ -77,8 +80,8 @@ function SegmentedViewSwitcher({ view, setView }: { view: ViewId, setView: (v: V
           <button
             key={id}
             type='button'
-            title={viewLabels[id]}
-            aria-label={viewLabels[id]}
+            title={t(`views.${id}`)}
+            aria-label={t(`views.${id}`)}
             aria-pressed={active}
             onClick={() => setView(id)}
             className={`inline-flex size-8 cursor-pointer items-center justify-center rounded-control transition-colors ${

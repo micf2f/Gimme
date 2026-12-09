@@ -1,6 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { LoginInput, RegisterInput, User } from '../api/auth.ts'
-import type { ThemeId } from '../theme/themes.ts'
+import type { LoginInput, Preferences, RegisterInput, User } from '../api/auth.ts'
 
 export type AuthStatus = 'loading' | 'authenticated' | 'guest'
 
@@ -15,8 +14,8 @@ export type AuthState = {
   setNotifications: (enabled: boolean) => Promise<void>
   /** Reloads the user from the server (e.g. after the email was confirmed from a link); quiet on failure */
   reloadUser: () => Promise<void>
-  /** Saves the theme to the account in the background (latest choice wins; a failure keeps the local theme) */
-  saveTheme: (theme: ThemeId) => void
+  /** Saves theme / language to the account in the background (latest choice wins; a failure keeps the local one) */
+  savePreferences: (preferences: Preferences) => void
   /** Permanently deletes the account (needs the current password), then logs out locally */
   deleteAccount: (password: string) => Promise<void>
   /** Forget the user locally (e.g. after a password reset, the backend already ended all sessions). */

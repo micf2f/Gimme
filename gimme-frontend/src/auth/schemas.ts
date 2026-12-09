@@ -3,30 +3,31 @@ import { z } from 'zod'
 /**
  * Form schemas mirroring the backend rules (gimme-backend/src/validation/userSchemas.ts),
  * so users see problems before submitting. The backend stays the source of truth.
+ * Messages are translation keys (src/lang), translated when shown (see i18n/messages.ts).
  */
 
 // `.pipe` runs the format check only when the email isn't empty, so an empty field shows one clear message
 const email = z.string()
   .trim()
-  .min(1, 'Enter your email')
-  .max(254, 'Email must be at most 254 characters')
-  .pipe(z.email('Enter a valid email'))
+  .min(1, 'errors.emailRequired')
+  .max(254, 'errors.emailTooLong')
+  .pipe(z.email('errors.emailInvalid'))
 
 const newPassword = z.string()
-  .min(8, 'Password must be at least 8 characters')
+  .min(8, 'errors.passwordTooShort')
   // bcrypt on the backend only uses the first 72 bytes
-  .refine(value => new TextEncoder().encode(value).length <= 72, 'Password is too long')
+  .refine(value => new TextEncoder().encode(value).length <= 72, 'errors.passwordTooLong')
 
 const nickname = z.string()
   .trim()
   .transform(value => value.replace(/\s+/g, ' '))
   .pipe(z.string()
-    .min(2, 'Nickname must be at least 2 characters')
-    .max(30, 'Nickname must be at most 30 characters'))
+    .min(2, 'errors.nicknameTooShort')
+    .max(30, 'errors.nicknameTooLong'))
 
 export const loginSchema = z.object({
   email,
-  password: z.string().min(1, 'Enter your password'),
+  password: z.string().min(1, 'errors.passwordRequired'),
 })
 
 export const registerSchema = z.object({
@@ -46,9 +47,9 @@ export const reserveSchema = z.object({
 
 export const resetPasswordSchema = z.object({
   password: newPassword,
-  confirm: z.string().min(1, 'Repeat the password'),
+  confirm: z.string().min(1, 'errors.repeatPassword'),
 }).refine(data => data.password === data.confirm, {
-  message: 'Passwords don’t match',
+  message: 'errors.passwordsDiffer',
   path: ['confirm'],
   // Run even when other fields have errors, so every problem shows at once
   when: () => true,
@@ -59,7 +60,7 @@ export const editNicknameSchema = z.object({
 })
 
 export const deleteAccountSchema = z.object({
-  password: z.string().min(1, 'Enter your password to confirm'),
+  password: z.string().min(1, 'errors.deletePassword'),
 })
 
 export type LoginValues = z.input<typeof loginSchema>

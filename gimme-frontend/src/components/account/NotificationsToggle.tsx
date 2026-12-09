@@ -1,16 +1,18 @@
 import { useState } from 'react'
+import { Trans, useTranslation } from 'react-i18next'
 import { BellIcon, EnvelopeIcon, InformationCircleIcon } from '@heroicons/react/24/solid'
 import { ApiError } from '../../api/client.ts'
 import { useAuth } from '../../auth/authContext.ts'
+import i18n, { currentLocale } from '../../i18n/index.ts'
+import { errorText } from '../../i18n/messages.ts'
 
-const message = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong'
-
-/** "today at 14:05" / "Dec 8, 14:05" */
+/** "today at 14:05" / "Dec 8, 14:05" (in the language on screen; always a 24-hour clock) */
 function formatWhen(iso: string) {
   const at = new Date(iso)
-  const time = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-  if (at.toDateString() === new Date().toDateString()) return `today at ${time}`
-  return `${at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${time}`
+  const locale = currentLocale()
+  const time = at.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  if (at.toDateString() === new Date().toDateString()) return i18n.t('notifications.todayAt', { time })
+  return `${at.toLocaleDateString(locale, { month: 'short', day: 'numeric' })}, ${time}`
 }
 
 /**
@@ -19,6 +21,7 @@ function formatWhen(iso: string) {
  * with "check your inbox" and "Send again". After that on / off is instant.
  */
 export default function NotificationsToggle() {
+  const { t } = useTranslation()
   const { user, setNotifications, reloadUser } = useAuth()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -35,7 +38,7 @@ export default function NotificationsToggle() {
     try {
       await setNotifications(enabled)
     } catch (err) {
-      setError(message(err))
+      setError(errorText(err))
       // Daily limit reached: reload to learn when a new link can be sent
       if (err instanceof ApiError && err.status === 429) void reloadUser()
     } finally {
@@ -55,7 +58,7 @@ export default function NotificationsToggle() {
         className='flex w-full cursor-pointer items-center gap-3 rounded-control px-2 py-2.5 text-left text-sm text-text transition-colors hover:bg-surface-2 disabled:cursor-wait'
       >
         <BellIcon className='size-4 shrink-0 text-muted' aria-hidden='true' />
-        <span className='flex-1'>Email notifications</span>
+        <span className='flex-1'>{t('notifications.label')}</span>
         {/* The switch: the theme's own corner style, like every other control */}
         <span
           aria-hidden='true'
@@ -77,20 +80,21 @@ export default function NotificationsToggle() {
         className='mx-2 mt-0.5 mb-1 flex items-start gap-2 rounded-[min(var(--radius-control),0.75rem)] border border-border bg-surface-2 px-3 py-2 text-xs leading-relaxed text-muted funny:border-2'
       >
         <InformationCircleIcon className='mt-0.5 size-3.5 shrink-0 text-accent/70 burgundy:text-gold/70' aria-hidden='true' />
-        <p>Get an email when someone reserves one of your wishes or cancels a reservation. We never say who.</p>
+        <p>{t('notifications.hint')}</p>
       </div>
 
       {waiting && (
         <div className='mx-2 mt-1.5 mb-1 flex items-start gap-2 rounded-[min(var(--radius-control),0.75rem)] border border-accent/40 bg-accent/10 px-3 py-2 text-xs leading-relaxed text-text' role='status'>
           <EnvelopeIcon className='mt-0.5 size-3.5 shrink-0 text-accent' aria-hidden='true' />
           <div className='min-w-0'>
-            Confirm your email first: open the link we sent to
-            {' '}
-            <span className='font-semibold break-all'>{user.email}</span>
-            .
+            <Trans
+              i18nKey='notifications.confirmFirst'
+              values={{ email: user.email }}
+              components={{ email: <span className='font-semibold break-all' /> }}
+            />
             {' '}
             {nextLinkAt
-              ? `Can’t find it? Check your spam folder. You can ask for a new link ${formatWhen(nextLinkAt)}.`
+              ? t('notifications.checkSpam', { when: formatWhen(nextLinkAt) })
               : (
                   <button
                     type='button'
@@ -98,13 +102,14 @@ export default function NotificationsToggle() {
                     onClick={() => void change(true)}
                     className='cursor-pointer font-semibold text-accent underline underline-offset-2 disabled:cursor-wait disabled:opacity-60 burgundy:text-gold'
                   >
-                    Send again
+                    {t('notifications.sendAgain')}
                   </button>
                 )}
             {/* The daily limit, so nobody is surprised when "Send again" goes away */}
             {!nextLinkAt && (
               <span className='text-muted'>
-                {` (${user.newLinksLeft} more ${user.newLinksLeft === 1 ? 'link' : 'links'} today)`}
+                {' '}
+                {t('notifications.linksLeft', { count: user.newLinksLeft })}
               </span>
             )}
           </div>

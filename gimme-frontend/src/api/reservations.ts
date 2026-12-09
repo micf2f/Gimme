@@ -1,3 +1,4 @@
+import type { LanguageId } from '../i18n/languages.ts'
 import type { ThemeId } from '../theme/themes.ts'
 import { request } from './client.ts'
 
@@ -9,6 +10,8 @@ export type ReservationResult = {
   shareSlug: string
   /** The wishlist's theme: the confirm / cancel pages are shown in it, like the email */
   theme: ThemeId
+  /** The owner's language: the pages are shown in it too, like the email */
+  language: LanguageId
   /** Cancel link only: the owner already got this gift, so there's nothing to cancel */
   gifted: boolean
 }

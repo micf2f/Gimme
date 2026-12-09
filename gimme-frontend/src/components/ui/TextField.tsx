@@ -1,4 +1,5 @@
 import { useId, useState, type ComponentProps } from 'react'
+import { useTranslation } from 'react-i18next'
 import { EyeIcon, EyeSlashIcon, LockClosedIcon } from '@heroicons/react/24/solid'
 
 type Props = Omit<ComponentProps<'input'>, 'id'> & {
@@ -14,6 +15,7 @@ type Props = Omit<ComponentProps<'input'>, 'id'> & {
 
 /** Works with React Hook Form: spread `{...register('field')}` into it (ref is passed through in React 19) */
 export default function TextField({ label, labelNote, errors = [], hint, locked = false, type = 'text', className = '', ...props }: Props) {
+  const { t } = useTranslation()
   const id = useId()
   const [revealed, setRevealed] = useState(false)
   const isPassword = type === 'password'
@@ -53,8 +55,8 @@ export default function TextField({ label, labelNote, errors = [], hint, locked 
           <button
             type='button'
             onClick={() => setRevealed(r => !r)}
-            aria-label={revealed ? 'Hide password' : 'Show password'}
-            title={revealed ? 'Hide password' : 'Show password'}
+            aria-label={revealed ? t('common.hidePassword') : t('common.showPassword')}
+            title={revealed ? t('common.hidePassword') : t('common.showPassword')}
             className='absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center rounded-control text-muted hover:text-text'
           >
             {revealed ? <EyeSlashIcon className='size-5' aria-hidden='true' /> : <EyeIcon className='size-5' aria-hidden='true' />}

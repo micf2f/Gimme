@@ -1,5 +1,6 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/authContext.ts'
 import { editNicknameSchema, type EditNicknameValues } from '../../auth/schemas.ts'
 import { applyServerError, errorMessages, formOptions } from '../../forms/formHelpers.ts'
@@ -9,6 +10,7 @@ import Modal from '../ui/Modal.tsx'
 import TextField from '../ui/TextField.tsx'
 
 export default function EditNicknameDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation()
   const { user, updateNickname } = useAuth()
 
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
@@ -27,11 +29,11 @@ export default function EditNicknameDialog({ onClose }: { onClose: () => void })
   })
 
   return (
-    <Modal title='Edit nickname' description='Friends see it on your list, e.g. “Anna’s wishlist”.' onClose={onClose}>
+    <Modal title={t('account.editNickname')} description={t('nickname.description')} onClose={onClose}>
       <form onSubmit={onSubmit} noValidate className='flex flex-col gap-4'>
         {errors.root?.server && <FormAlert>{errors.root.server.message}</FormAlert>}
         <TextField
-          label='Nickname'
+          label={t('common.nickname')}
           autoComplete='nickname'
           maxLength={60}
           autoFocus
@@ -39,8 +41,8 @@ export default function EditNicknameDialog({ onClose }: { onClose: () => void })
           errors={errorMessages(errors.nickname)}
         />
         <div className='flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
-          <Button type='button' variant='secondary' onClick={onClose}>Cancel</Button>
-          <Button type='submit' loading={isSubmitting}>Save</Button>
+          <Button type='button' variant='secondary' onClick={onClose}>{t('common.cancel')}</Button>
+          <Button type='submit' loading={isSubmitting}>{t('common.save')}</Button>
         </div>
       </form>
     </Modal>

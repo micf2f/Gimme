@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/client.ts'
 import type { Item } from '../api/items.ts'
@@ -11,6 +12,7 @@ import FormAlert from '../components/ui/FormAlert.tsx'
 import { AllReserved, EmptyState, ListSkeleton, WishGrid, WishlistHeading } from '../components/wishlist/WishlistParts.tsx'
 import WishToolbar from '../components/wishlist/WishToolbar.tsx'
 import { useWishFilters } from '../components/wishlist/wishFilters.ts'
+import { errorText } from '../i18n/messages.ts'
 import { useAppSettings } from '../theme/settingsContext.ts'
 import ErrorPage from './ErrorPage.tsx'
 
@@ -26,9 +28,10 @@ export default function SharedWishListRoute() {
   return <SharedWishList key={slug} slug={slug} />
 }
 
-/** What a guest sees through a share link: read-only, in the owner's theme. Works logged in or not. */
+/** What a guest sees through a share link: read-only, in the owner's theme and language. Works logged in or not. */
 function SharedWishList({ slug }: { slug: string }) {
-  const { view, setThemeOverride } = useAppSettings()
+  const { t } = useTranslation()
+  const { view, setThemeOverride, setLanguageOverride } = useAppSettings()
 
   const [state, setState] = useState<State>({ status: 'loading' })
   const load = useCallback(async () => {
@@ -38,7 +41,7 @@ function SharedWishList({ slug }: { slug: string }) {
       if (error instanceof ApiError && error.status === 404) {
         setState({ status: 'not-found' })
       } else {
-        setState({ status: 'error', message: error instanceof Error ? error.message : 'Something went wrong' })
+        setState({ status: 'error', message: errorText(error) })
       }
     }
   }, [slug])
@@ -75,6 +78,16 @@ function SharedWishList({ slug }: { slug: string }) {
   }, [authStatus])
   const isOwnList = authStatus === 'authenticated' && ownSlug === slug
 
+  // The owner's language too: the whole page (and the reserve form) reads like the owner's emails.
+  // Not on the owner's own list: there it follows the account menu, which saves it for friends too
+  // (the language loaded with the page would go stale after a switch).
+  const ownerLanguage = state.status === 'ready' && !isOwnList ? state.wishlist.language : null
+  useEffect(() => {
+    if (!ownerLanguage) return
+    setLanguageOverride(ownerLanguage)
+    return () => setLanguageOverride(null)
+  }, [ownerLanguage, setLanguageOverride])
+
   const [openId, setOpenId] = useState<string | null>(null)
   const closeDialog = useCallback(() => setOpenId(null), [])
 
@@ -87,8 +100,8 @@ function SharedWishList({ slug }: { slug: string }) {
     return (
       <ErrorPage
         code={404}
-        title='Wishlist not found'
-        description='This link doesn’t lead to a wishlist. Check that it was copied in full, or ask your friend to send it again.'
+        title={t('errors.wishlistNotFound')}
+        description={t('shared.notFoundText')}
       />
     )
   }
@@ -102,8 +115,8 @@ function SharedWishList({ slug }: { slug: string }) {
               {items.length > 0 && (
                 <p className='text-sm text-muted'>
                   {freeCount === items.length
-                    ? plural(items.length, 'wish', 'wishes')
-                    : `${freeCount} of ${plural(items.length, 'wish', 'wishes')} still free`}
+                    ? t('shared.wishes', { count: items.length })
+                    : t('shared.free', { free: freeCount, count: items.length })}
                 </p>
               )}
             </WishlistHeading>
@@ -122,28 +135,28 @@ function SharedWishList({ slug }: { slug: string }) {
               void load()
             }}
           >
-            Try again
+            {t('common.tryAgain')}
           </Button>
         </div>
       )}
 
       {state.status === 'ready' && items.length === 0 && (
         <EmptyState
-          title='No wishes here yet'
-          text={`${state.wishlist.ownerNickname} hasn’t added anything yet. Check back later!`}
+          title={t('shared.emptyTitle')}
+          text={t('shared.emptyText', { nickname: state.wishlist.ownerNickname })}
         />
       )}
 
       {state.status === 'ready' && isOwnList && (
         <div className='mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control border border-border bg-surface-2 px-4 py-3 text-sm text-muted sm:mb-5 funny:border-2'>
-          <p>This is your wishlist, shown the way your friends see it.</p>
+          <p>{t('shared.ownBanner')}</p>
           {/* Hover line is a bottom border, not text-decoration, so it runs under the arrow too */}
           <Link to='/wishlist' className='inline-flex shrink-0 items-center gap-1.5 border-b border-transparent font-medium whitespace-nowrap text-accent hover:border-current burgundy:text-gold'>
             {/* ↖, the mirror of the details' "Show in shop ↗"; drawn by hand to be a little bolder than the heroicon */}
             <svg className='size-3.5 shrink-0' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2.6' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'>
               <path d='M18 18 6 6M6 6h9M6 6v9' />
             </svg>
-            Back to my wishlist
+            {t('shared.backToMine')}
           </Link>
         </div>
       )}
@@ -153,7 +166,7 @@ function SharedWishList({ slug }: { slug: string }) {
           <WishToolbar {...filters} />
           {filters.visible.length > 0
             ? <WishGrid items={filters.visible} view={view} onOpen={(item: Item) => setOpenId(item.id)} />
-            : <AllReserved onShow={() => filters.setHideReserved(false)} />}
+            : <AllReserved currency={filters.currency} onShow={() => filters.setHideReserved(false)} />}
         </>
       )}
 
@@ -170,8 +183,4 @@ function SharedWishList({ slug }: { slug: string }) {
       )}
     </section>
   )
-}
-
-function plural(count: number, one: string, many: string) {
-  return `${count} ${count === 1 ? one : many}`
 }
