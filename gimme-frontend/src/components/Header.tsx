@@ -19,11 +19,14 @@ export default function Header() {
     <header className='sticky top-0 z-20 border-b border-border bg-surface/80 backdrop-blur-md neon:bg-bg/70 forest:border-transparent forest:bg-accent burgundy:border-gold/25 burgundy:bg-bg/80'>
       <div className='mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-2 px-4 sm:h-16 sm:px-6 lg:px-8'>
         {/* "/" shows the preview to guests and redirects logged-in users to their wishlist */}
-        <Link
-          to='/'
-          className='font-display text-2xl leading-none text-accent sm:text-3xl mono:font-normal mono:text-text strict:font-semibold strict:tracking-tight strict:text-text neon:font-black neon:tracking-wider neon:uppercase neon:bg-linear-to-r neon:from-cyan-400 neon:to-fuchsia-500 neon:bg-clip-text neon:text-transparent funny:font-bold funny:-rotate-2 forest:font-normal forest:uppercase forest:tracking-[0.16em] sm:forest:tracking-[0.28em] forest:text-accent-contrast sky:font-bold cat:font-bold burgundy:font-normal burgundy:text-gold burgundy:text-[1.7rem] sm:burgundy:text-4xl burgundy:leading-normal burgundy:pt-1'
-        >
-          Gimme!
+        {/* Logo = the favicon, the same in every theme (user's choice); the word keeps each theme's style */}
+        <Link to='/' className='flex shrink-0 items-center gap-2 sm:gap-2.5'>
+          <img src='/favicon.svg' alt='' className='size-7 shrink-0 sm:size-8' />
+          <span
+            className='font-display text-2xl leading-none text-accent sm:text-3xl mono:font-normal mono:text-text strict:font-semibold strict:tracking-tight strict:text-text neon:font-black neon:tracking-wider neon:uppercase neon:bg-linear-to-r neon:from-cyan-400 neon:to-fuchsia-500 neon:bg-clip-text neon:text-transparent funny:font-bold funny:-rotate-2 forest:font-normal forest:uppercase forest:tracking-[0.16em] sm:forest:tracking-[0.28em] forest:text-accent-contrast sky:font-bold cat:font-bold burgundy:font-normal burgundy:text-gold burgundy:text-[1.7rem] sm:burgundy:text-4xl burgundy:leading-normal burgundy:pt-1'
+          >
+            Gimme!
+          </span>
         </Link>
         <div className='flex items-center gap-1.5 sm:gap-3'>
           {(loggedIn || themeLocked) && <ViewSwitcher />}

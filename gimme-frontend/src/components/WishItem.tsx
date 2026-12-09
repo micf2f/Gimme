@@ -46,23 +46,19 @@ const CENTRED_BADGE_THEMES: ThemeId[] = ['pink', 'funny', 'strict', 'neon', 'sky
 const centredBadge = (theme: ThemeId) => CENTRED_BADGE_THEMES.includes(theme)
 
 /**
- * The item's photo, or the theme icon (Kitty: the cat's head) on a soft background when there is none (per-theme placeholders come later).
- * `showTitle`: the photo-only view has no caption, so a photo-less wish writes its name under the icon, both centred.
+ * The item's photo, or the theme's picture (`.placeholder-art`, drawn per theme in index.css) on a soft background when there is none.
+ * `showTitle`: the photo-only view has no caption, so a photo-less wish writes its name under the picture, both centred.
  * `badge`: shown UNDER the icon (and the name), in its own strip, so a centred "reserved" badge never covers them
  *   (user's choice); photos ignore it.
  */
 export function WishPhoto({ item, className = '', showTitle = false, badge }: { item: Item, className?: string, showTitle?: boolean, badge?: ReactNode }) {
-  const { theme, themeDef } = useAppSettings()
   const src = itemImageSrc(item)
-  const PlaceholderIcon = themeDef.icons.theme
 
   if (!src) {
     return (
       <div className={`wish-placeholder flex flex-col items-center justify-center bg-surface-2 px-1.5 sm:px-3 lg:px-4 ${className}`} aria-hidden='true'>
-        {theme === 'cat'
-          // Kitty: the cat's head instead of the theme icon
-          ? <span className='kitty-head placeholder-icon block aspect-[112/98] w-2/5 max-w-28' />
-          : <PlaceholderIcon className='placeholder-icon size-1/4 max-h-16 max-w-16 text-accent/40 burgundy:text-gold/40' />}
+        {/* Smaller when the name is written under it (photo view), so long names still fit on phones */}
+        <span className={`placeholder-art placeholder-icon block aspect-square shrink-0 ${showTitle ? 'w-1/3 max-w-24' : 'w-2/5 max-w-28'}`} />
         {showTitle && (
           <p className={`wish-placeholder-title title-fit w-full text-center text-text ${badge ? 'line-clamp-2' : 'line-clamp-3'} ${wishTitleGridClass}`}>
             {item.title}
