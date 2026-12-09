@@ -197,6 +197,7 @@ Creates the account and its empty wishlist, and logs the user in by setting the 
 | **201** | `{ "data": User }`, cookies set |
 | 400 | Validation failed (see field rules) |
 | 409 | `"Email is already registered"` |
+| 429 | `tooManySignups`: 3 new accounts per hour per IP (only accounts actually created count) |
 
 ### `POST /user/login`
 
@@ -211,6 +212,7 @@ Login is **by email only**.
 | **200** | `{ "data": User }`, cookies set |
 | 400 | Validation failed |
 | 401 | `"Invalid email or password"`. The message is the same whether the email doesn't exist or the password is wrong. |
+| 429 | `tooManyLogins` (`params.minutes` = 15). Only FAILED logins count: 5 per 15 min per email (any typed email, account or not, so it reveals nothing) and 20 per 15 min per IP. Over the email limit even the right password is refused until the window ends. Counters are in memory: a restart clears them, and several server instances would each count separately. |
 
 ### `POST /user/refresh`
 

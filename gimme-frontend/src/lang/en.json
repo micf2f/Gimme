@@ -371,6 +371,8 @@
     "invalidField": "Check this field",
     "validationFailed": "Some fields need fixing",
     "tooManyRequests": "Too many requests. Please wait a few minutes and try again.",
+    "tooManyLogins": "Too many login attempts. Please wait {{minutes}} minutes and try again, or reset your password.",
+    "tooManySignups": "Too many new accounts from this network. Please try again in an hour.",
     "notFound": "Not found",
     "serverError": "Something went wrong on our side. Please try again.",
     "alreadyExists": "This already exists",
