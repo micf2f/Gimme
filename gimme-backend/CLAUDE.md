@@ -13,6 +13,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run lint` / `npm run lint:fix` — ESLint, same rules as the frontend (see `CODE_STYLE.md`: single quotes, no semicolons, 2-space indent, trailing commas, no spaces inside `${}`). Run `lint:fix` after editing.
 - `npm run build` — compile to `dist/`
 - `npm start` — run the compiled `dist/server.js`
+- `npm run migrate` / `migrate:status` / `migrate:create <name>` — database migrations (see Migrations); compiled: `node dist/scripts/migrate.js up|status`
 
 There is no test runner configured yet. TypeScript is pinned to `~6.0.3` because `typescript-eslint` doesn't support TS 7 yet; keep it in sync with the frontend.
 
@@ -65,7 +66,7 @@ Requests go `routes/` → `controllers/` → `services/` → `models/`. Request 
 
 ### Routes (`/wishlist`)
 - `GET /wishlist/me` (requireUser) → `{ id, title, shareSlug }` of the user's wishlist (created on the fly if missing, `wishlistService.getMyWishlistDoc`).
-- `GET/POST /wishlist/me/items`, `PATCH/DELETE /wishlist/me/items/:itemId` (requireUser; DELETE takes optional `{ reason }`). Lists (owner + guest) sort by `LIST_ORDER` = `position` asc (models/item.ts): a new wish gets `-Date.now()` → always first; `PUT /wishlist/me/items/order` `{ ids }` (must be exactly the active list, else 409) sets 0..n-1 via bulkWrite. `config/migrations.ts` `backfillItemPositions` runs on start (items without position → -createdAt). Create/edit bodies go through `itemBody(schema)` (`src/middleware/itemBody.ts`), not `validateBody`: JSON, or multipart with a `data` JSON string part + optional `image` file part (multer, memory, 5 MB). Only one of file / `imageUrl` / `removeImage` per request.
+- `GET/POST /wishlist/me/items`, `PATCH/DELETE /wishlist/me/items/:itemId` (requireUser; DELETE takes optional `{ reason }`). Lists (owner + guest) sort by `LIST_ORDER` = `position` asc (models/item.ts): a new wish gets `-Date.now()` → always first; `PUT /wishlist/me/items/order` `{ ids }` (must be exactly the active list, else 409) sets 0..n-1 via bulkWrite. Old items got a position in migration `20261211000001-item-positions`. Create/edit bodies go through `itemBody(schema)` (`src/middleware/itemBody.ts`), not `validateBody`: JSON, or multipart with a `data` JSON string part + optional `image` file part (multer, memory, 5 MB). Only one of file / `imageUrl` / `removeImage` per request.
 - `POST /wishlist/me/items/link-preview` `{ url }` (requireUser, 30/15 min per account) → `{ imageUrl, title, price }` read from a shop page (`linkPreviewService` → `pageMeta.readPageMeta`); never fails because of the page (all null instead).
 - `GET /images/:id` (public) — serves the stored WebP with `Cache-Control: immutable`.
 
@@ -88,6 +89,14 @@ Requests go `routes/` → `controllers/` → `services/` → `models/`. Request 
 - Price is `{ amount (integer minor units), currency (ISO 4217, from `Intl.supportedValuesOf`) }` or null.
 - Fetching user links: `services/webFetch.ts` `fetchUrl` (SSRF guard, redirects, timeout, size cap: `overLimit: 'error'` for images, `'truncate'` + gzip/br for pages) is shared by photos and link previews. `services/pageMeta.ts` reads a page with regexes (no HTML parser): meta tags, `image_src`, `<title>`, JSON-LD Product; when the link names a product version (Shopify `?variant=…`) and a JSON-LD product's own link has the same parameters, that version's price, photo and name win over `og:*` (which describe the default version); cleans the shop name out of titles, skips logo pictures, and returns nothing for a page with no product name, price or Product (home / bot-check pages). A photo link that opens a page downloads that page's photo instead.
 - Photos: `imageService.saveImage(ownerId, source)` takes a file buffer or a URL. URLs are **downloaded by the server** (shops that block hotlinking) through an SSRF guard: http(s) only, every resolved IP (and literal IPs, and each of ≤3 redirects) checked against private/loopback/link-local ranges, 10 s timeout, 5 MB cap. Everything goes through sharp: EXIF rotate, fit 1200×1200 (proportions kept), WebP; `saveImage` returns `{ id, aspect }` and the item stores `imageAspect` (height/width) so the frontend can reserve space. Images are immutable (a new photo = new document; the old one is deleted after the item is saved), one per item at most. `images` is a separate collection so listing items never loads bytes.
+
+### Migrations (migrate-mongo)
+- One file per data change in `src/migrations/`, named `YYYYMMDDHHmmss-name.ts` (UTC; file-name order = run order). Make one with `npm run migrate:create <name>`. Each exports `up(db)` (`MigrationDb` = the native driver's Db) and `down = forwardOnly`: **forward-only**, a fix is a new migration (take an Atlas backup before a release).
+- **They run automatically on server start**, before `listen` (`server.ts` → `config/migrations.ts` `runMigrations`, on the app's own Mongoose connection); a failing migration stops the start. The `changelog` collection records what ran; `changelog_lock` (TTL 120 s) keeps two servers from running them at once: a second one waits and retries (~3 min) instead of failing.
+- Migration files import ONLY `config/migrationKit.ts` (type + `forwardOnly`), never the runner: migrate-mongo loads each file on its own and would load the runner twice (`config.set is not a function`).
+- Dev runs the `.ts` files (tsx), production the compiled `dist/migrations/*.js`; migrate-mongo stores the full file name, so `alignChangelog` renames `.ts` ↔ `.js` entries before every run (otherwise everything would run again after a build).
+- Write migrations with the driver (`db.collection(...)`), not Mongoose models: models change later, a migration must keep doing what it did. Make them safe to re-run when possible (`$exists: false` filters, `indexExists` checks).
+- Mongoose still creates the indexes declared in models on start; dropping an index = remove it from the model AND drop it in a migration.
 
 ### Data
 - `users` — email (unique, lowercase; the only login identifier), nickname, passwordHash, theme, emailVerifiedAt, notifyReservations

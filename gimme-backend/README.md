@@ -7,7 +7,7 @@ REST API for **Gimme**, a wishlist app.
 - **Guests** don't need an account: they open the link, see the list, and reserve a gift so two people don't buy the same thing.
 - The owner sees *that* an item is reserved, but never *who* reserved it.
 
-> **Status:** roadmap steps 1–6 are done: accounts, items with photos, sharing, guest reservations with emails, owner notifications, drag-and-drop ordering, and English / Russian / Ukrainian. Database migrations are next (see [Roadmap](#roadmap)).
+> **Status:** roadmap steps 1–7 are done: accounts, items with photos, sharing, guest reservations with emails, owner notifications, drag-and-drop ordering, English / Russian / Ukrainian, filling a wish from its shop link, and database migrations. Release preparation is next (see [Roadmap](#roadmap)).
 
 The frontend lives in [`../gimme-frontend`](../gimme-frontend).
 
@@ -654,10 +654,23 @@ Public (guests will see photos too). Returns `image/webp` with `Cache-Control: i
 4. ✅ **Reservations (no guest accounts):** guest enters their email → gets a "confirm reservation" email (the item stays free until then; first confirm wins) → after confirming, a second email with a cancel link. **Limit: 3 reservations per email per wishlist.** Owner sees "reserved" but not by whom. A reserved wish keeps its name and link (an "alternative link" can be added) and the guest is emailed about changes; removing it asks "gifted" (→ archive) or "changed my mind" (→ deleted, guest emailed).
 5. ✅ **Drag and drop:** the owner orders wishes by hand (`PUT /wishlist/me/items/order`); guests see the same order, new wishes go first
 6. ✅ **Translations:** English, Russian, Ukrainian: app, error codes (`errors.<code>` on the frontend) and every email, in the owner's language. Also done with it: a currency filter for guests, "get a new link" for guests whose confirm email got lost, per-theme pictures for wishes without a photo, and login / sign-up rate limits.
-7. **Migrations:** versioned database migrations (automated tests are postponed)
+7. ✅ **Migrations:** versioned database migrations with migrate-mongo, run automatically on server start (automated tests are postponed). Also done: reading the photo, name and price from a shop link
 8. **Release preparation:** production build and deploy setup (incl. splitting translations out of the main bundle)
 
-Ideas for later: an archive screen for gifted wishes, a holidays list, email verification on sign-up, changing email, several wishlists per user, item priority / quantity / categories, reading the photo from a product page link (og:image).
+Ideas for later: an archive screen for gifted wishes, a holidays list, email verification on sign-up, changing email, several wishlists per user, item priority / quantity / categories.
+
+## Database migrations
+
+Data changes (new fields on old documents, renamed fields, dropped indexes) are versioned with [migrate-mongo](https://github.com/seppevs/migrate-mongo). Files live in `src/migrations/` and **run automatically when the server starts**, before it accepts requests. The `changelog` collection records which ones ran, so each runs once.
+
+```bash
+npm run migrate:create add-something   # new file src/migrations/<UTC time>-add-something.ts
+npm run migrate                        # run pending migrations now (the server does this on start too)
+npm run migrate:status                 # what ran when, what's pending
+node dist/scripts/migrate.js status    # the same from a compiled build
+```
+
+Migrations are forward-only: there is no rollback, a mistake is fixed by a new migration. Take a database backup before deploying a release with new migrations.
 
 ## Deployment notes
 
