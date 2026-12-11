@@ -1,5 +1,7 @@
 import type { Request, Response } from 'express'
 import * as itemService from '../services/itemService.js'
+import { previewLink } from '../services/linkPreviewService.js'
+import type { LinkPreviewInput } from '../validation/itemSchemas.js'
 
 // requireUser runs before every handler here
 const currentUserId = (req: Request) => req.user!.id
@@ -28,4 +30,10 @@ export const reorderItems = async (req: Request, res: Response) => {
 export const deleteItem = async (req: Request, res: Response) => {
   await itemService.deleteItem(currentUserId(req), itemId(req), req.body)
   res.status(204).end()
+}
+
+export const linkPreview = async (req: Request, res: Response) => {
+  const { url } = req.body as LinkPreviewInput
+  const result = await previewLink(url)
+  res.status(200).json({ data: result })
 }

@@ -406,7 +406,7 @@ The frontend offers 3 ways (pick a file, paste a screenshot, paste a link), but 
    fetch(`${API_URL}/wishlist/me/items`, { method: 'POST', body: form, credentials: 'include' })
    // don't set Content-Type yourself: the browser adds the multipart boundary
    ```
-2. **Link**: plain JSON with `"imageUrl": "https://…/photo.jpg"`. **The server downloads the image itself** and keeps its own copy, so it works with shops that block showing their images on other sites, and doesn't break when the shop link dies. The link must point to the image itself, not the product page. Use the browser's "Copy image address".
+2. **Link**: plain JSON with `"imageUrl": "https://…/photo.jpg"`. **The server downloads the image itself** and keeps its own copy, so it works with shops that block showing their images on other sites, and doesn't break when the shop link dies. The link can point to the image itself, or to a product page: then the server takes the photo the page shows in link previews (`og:image`, `twitter:image`, JSON-LD `Product.image`, `image_src`).
 
 Without a photo, plain JSON is enough. Sending a file together with `imageUrl` (or `removeImage`) → 400.
 
@@ -425,6 +425,30 @@ In the owner's order (drag-and-drop). A new wish always comes first.
 |---|---|
 | **200** | `{ "data": { "items": Item[], "limit": 30 } }` |
 | 401 | `"Not authenticated"` |
+
+### `POST /wishlist/me/items/link-preview` 🔒 — read a shop page
+
+The wish form calls it when a shop link is pasted into **Link**, to fill in what's still empty. Body: `{ "url": "https://shop.com/kettle" }`.
+
+The server opens the page (same safety rules as photo links: http(s) only, no private addresses, ≤ 3 redirects, 10 s, reads at most 2 MB) and answers with what the page tells link previews. Each field may be `null`:
+
+```json
+{ "data": { "imageUrl": "https://shop.com/img/kettle.jpg", "title": "Electric kettle Bosch", "price": { "amount": 129900, "currency": "UAH" } } }
+```
+
+- `imageUrl`: `og:image` → `twitter:image` → JSON-LD `Product.image` → `<link rel="image_src">`. Shop logos are skipped. A direct image link answers with itself.
+- `title`: JSON-LD `Product.name` → `og:title` → `twitter:title` → `<title>`, without the shop's name ("… | Rozetka"), cut to 100 characters.
+- `price`: `product:price:*` / `og:price:*` → JSON-LD `offers` → `itemprop="price"`; only a known currency and an amount above 0.
+
+When the link points to one version of a product (Shopify's `?variant=…`, a colour or size), that version's price, photo and name are used, not the page's default.
+
+Pages that block bots, captchas, timeouts and home pages give all `null` (still 200). 30 per 15 min per account → 429.
+
+| Status | Body |
+|---|---|
+| **200** | `{ imageUrl, title, price }` |
+| 400 | `url` missing or not an http(s) link |
+| 429 | Too many previews |
 
 ### `PUT /wishlist/me/items/order` 🔒 — reorder (drag-and-drop)
 

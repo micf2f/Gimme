@@ -84,3 +84,10 @@ export const reorderItemsSchema = z.object({
 })
 
 export type ReorderItemsInput = z.infer<typeof reorderItemsSchema>
+
+// POST /wishlist/me/items/link-preview: the shop link typed into the wish form
+export const linkPreviewSchema = z.object({
+  url: webUrl.pipe(z.string('linkInvalid')),
+})
+
+export type LinkPreviewInput = z.infer<typeof linkPreviewSchema>
