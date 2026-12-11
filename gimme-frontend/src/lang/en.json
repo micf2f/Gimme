@@ -306,6 +306,7 @@
     "namePlaceholder": "e.g. Ceramic matcha set",
     "url": "Link to the shop",
     "urlOnce": "You can add a link once. After that it stays as it is, and you can add an alternative one.",
+    "urlFillHint": "Paste a product link: we’ll fill in the photo, name and price from the shop page. You can change them.",
     "altUrlHint": "Found it somewhere else? Your friends will see it under the main link.",
     "priceNote": "(optional, approximate)",
     "pricePlaceholder": "e.g. 49.99",
@@ -315,25 +316,32 @@
     "note": "Note",
     "notePlaceholder": "Size, colour, anything that helps",
     "lockInfo": "Once a friend reserves this wish, its name and link stay as they are, so they can find the right gift.",
-    "saveChanges": "Save changes"
+    "saveChanges": "Save changes",
+    "shop": {
+      "loading": "Looking at the shop page…",
+      "filled": "Filled in from the shop page. Check it and change anything you like.",
+      "nothing": "Couldn’t read the details from this page. Add them yourself."
+    }
   },
   "photo": {
     "label": "Photo",
     "notImage": "This file isn’t an image. Use JPG, PNG, WebP, GIF or AVIF",
     "tooLarge": "The photo is too large (max 5 MB)",
-    "badLink": "Enter a full image link starting with https://",
+    "badLink": "Enter a full link starting with https://",
     "noPreview": "No preview for this link. We’ll try to download the photo when you save.",
     "selected": "Selected photo",
     "fromLink": "From link: {{url}}",
+    "fromShop": "Photo from the shop page",
     "chooseAnother": "Choose another",
     "remove": "Remove photo",
     "choose": "Choose a photo",
     "dropOrPaste": "or drag it here, or paste a screenshot ({{keys}})",
     "fromGallery": "from your gallery or camera",
-    "linkPlaceholder": "…or paste an image link",
+    "linkPlaceholder": "…or paste an image or page link",
     "linkLabel": "Image link",
     "useLink": "Use link",
-    "linkTip": "Right-click a photo in the shop → “Copy image address”. Page links won’t work."
+    "linkTip": "An image link or a product page link: we’ll take the photo from the page.",
+    "searching": "Looking for a photo on the shop page…"
   },
   "reserve": {
     "points": {
@@ -401,7 +409,7 @@
     "unsupportedImage": "This file is not a supported image (use JPG, PNG, WebP, GIF or AVIF)",
     "imageDownloadFailed": "Couldn’t download the image from this link",
     "imagePrivateAddress": "This link points to a private address",
-    "imageLinkIsPage": "This link opens a web page, not an image. Right-click the photo → “Copy image address”, or paste a screenshot",
+    "imageLinkIsPage": "Couldn’t find a photo on this page. Paste an image link or a screenshot instead",
     "imageNotFound": "Image not found",
     "wishNotFound": "This wish doesn’t exist anymore",
     "wishJustReserved": "A guest has just reserved this wish. Reload the page and try again",

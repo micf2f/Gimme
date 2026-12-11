@@ -5,7 +5,8 @@ export type PhotoState =
   | { kind: 'none' }
   | { kind: 'existing', src: string }
   | { kind: 'file', file: Blob, preview: string }
-  | { kind: 'url', url: string }
+  /** `fromShop`: found on the shop page from the Link field, not typed into the photo picker */
+  | { kind: 'url', url: string, fromShop?: boolean }
 
 /** What to send to the API, given whether the item had a photo before */
 export function toPhotoChange(state: PhotoState, hadPhoto: boolean): PhotoChange {

@@ -46,6 +46,13 @@ export type ItemFields = {
   note: string | null
 }
 
+/** What a shop page tells about the wish (`POST /wishlist/me/items/link-preview`); each part may be missing */
+export type LinkPreview = {
+  imageUrl: string | null
+  title: string | null
+  price: Price | null
+}
+
 export type RemoveReason = 'gifted' | 'changed_mind'
 
 /** Photo change sent with create/edit. `keep` = leave it as it is (edit only). */
@@ -82,6 +89,9 @@ export const itemsApi = {
   /** Drag-and-drop: every wish id in the new order; answers with the list in that order (409 = list changed meanwhile) */
   reorder: (ids: string[]) =>
     request<{ items: Item[], limit: number }>('/wishlist/me/items/order', { method: 'PUT', body: { ids }, auth: true }),
+  /** Reads the photo, name and price from a shop page. Never fails because of the page: all null instead. */
+  linkPreview: (url: string) =>
+    request<LinkPreview>('/wishlist/me/items/link-preview', { method: 'POST', body: { url }, auth: true }),
   remove: (id: string, reason?: RemoveReason) =>
     request<null>(`/wishlist/me/items/${id}`, { method: 'DELETE', body: reason ? { reason } : undefined, auth: true }),
 }

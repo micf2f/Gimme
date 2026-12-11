@@ -9,12 +9,14 @@ type Props = Omit<ComponentProps<'input'>, 'id'> & {
   /** All problems with this field; every one is shown, not just the first */
   errors?: string[]
   hint?: string
+  /** Must be filled in: a "*" after the label (not shown while locked) */
+  requiredMark?: boolean
   /** Read-only: same box as other inputs, grey text, a lock inside on the right (e.g. the name of a reserved wish) */
   locked?: boolean
 }
 
 /** Works with React Hook Form: spread `{...register('field')}` into it (ref is passed through in React 19) */
-export default function TextField({ label, labelNote, errors = [], hint, locked = false, type = 'text', className = '', ...props }: Props) {
+export default function TextField({ label, labelNote, errors = [], hint, requiredMark = false, locked = false, type = 'text', className = '', ...props }: Props) {
   const { t } = useTranslation()
   const id = useId()
   const [revealed, setRevealed] = useState(false)
@@ -26,6 +28,7 @@ export default function TextField({ label, labelNote, errors = [], hint, locked 
     <div className={`flex flex-col gap-1.5 ${className}`}>
       <label htmlFor={id} className='text-sm font-medium text-text'>
         {label}
+        {requiredMark && !locked && <span className='text-danger' aria-hidden='true'> *</span>}
         {labelNote && <span className='font-normal text-muted'>{` (${labelNote})`}</span>}
         {locked && <span className='sr-only'> (locked)</span>}
       </label>
@@ -35,6 +38,7 @@ export default function TextField({ label, labelNote, errors = [], hint, locked 
           type={isPassword && revealed ? 'text' : type}
           aria-invalid={hasError}
           aria-describedby={describedBy}
+          aria-required={requiredMark && !locked ? true : undefined}
           readOnly={locked || props.readOnly}
           // Locked: never takes focus (no click, no Tab), so no cursor and no focus border: it never looks typeable
           tabIndex={locked ? -1 : props.tabIndex}

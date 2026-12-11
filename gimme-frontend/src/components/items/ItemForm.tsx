@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
 import { InformationCircleIcon, LockClosedIcon } from '@heroicons/react/24/solid'
 import { ApiError } from '../../api/client.ts'
-import { fromMinorUnits, ITEM_LIMITS, itemImageSrc, itemsApi, type Item } from '../../api/items.ts'
+import { fromMinorUnits, ITEM_LIMITS, itemImageSrc, itemsApi, type Item, type LinkPreview } from '../../api/items.ts'
 import { errorMessages, formOptions } from '../../forms/formHelpers.ts'
 import { locales } from '../../i18n/languages.ts'
 import { useAppSettings } from '../../theme/settingsContext.ts'
@@ -23,6 +23,7 @@ import TextArea from '../ui/TextArea.tsx'
 import TextField from '../ui/TextField.tsx'
 import PhotoPicker from './PhotoPicker.tsx'
 import { toPhotoChange, type PhotoState } from './photoState.ts'
+import { useShopLinkFill } from './useShopLinkFill.ts'
 
 type Props = {
   /** Editing this item; omitted = creating a new one */
@@ -32,6 +33,8 @@ type Props = {
   /** The server said 409 (list full, or the item got reserved meanwhile): the page should reload the list */
   onConflict?: () => void
 }
+
+const KNOWN_CURRENCIES = new Set(Intl.supportedValuesOf('currency'))
 
 function initialValues(item?: Item): ItemFormInput {
   return {
@@ -60,7 +63,7 @@ export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props)
   const [photo, setPhoto] = useState<PhotoState>(existingSrc ? { kind: 'existing', src: existingSrc } : { kind: 'none' })
   const [photoError, setPhotoError] = useState<string | null>(null)
 
-  const { register, handleSubmit, setError, control, formState: { errors, isSubmitting } } = useForm({
+  const { register, handleSubmit, setError, setValue, getValues, control, formState: { errors, isSubmitting } } = useForm({
     ...formOptions,
     resolver: zodResolver(itemFormSchema),
     defaultValues: initialValues(item),
@@ -68,6 +71,53 @@ export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props)
 
   const priceField = register('priceAmount')
   const currency = useWatch({ control, name: 'currency' })
+  const url = useWatch({ control, name: 'url' })
+
+  // Shop link → photo, name and price from the page, but only into what's still empty. What we filled in
+  // ourselves (and the person didn't change) may be replaced when they switch to another shop link.
+  const filledByShop = useRef<{ title?: string, priceAmount?: string, currency?: string }>({})
+  const latestPhoto = useRef(photo)
+  useEffect(() => {
+    latestPhoto.current = photo
+  }, [photo])
+
+  function applyShopPage(preview: LinkPreview): boolean {
+    let filled = false
+    const auto = filledByShop.current
+
+    const currentPhoto = latestPhoto.current
+    if (preview.imageUrl && (currentPhoto.kind === 'none' || (currentPhoto.kind === 'url' && currentPhoto.fromShop))) {
+      setPhoto({ kind: 'url', url: preview.imageUrl, fromShop: true })
+      setPhotoError(null)
+      filled = true
+    }
+
+    const title = getValues('title').trim()
+    if (preview.title && !reserved && (!title || title === auto.title)) {
+      setValue('title', preview.title, { shouldDirty: true, shouldValidate: Boolean(errors.title) })
+      auto.title = preview.title
+      filled = true
+    }
+
+    const amount = getValues('priceAmount').trim()
+    const priceIsOurs = amount === auto.priceAmount && getValues('currency') === auto.currency
+    if (preview.price && KNOWN_CURRENCIES.has(preview.price.currency) && (!amount || priceIsOurs)) {
+      const text = fromMinorUnits(preview.price)
+      setValue('priceAmount', text, { shouldDirty: true, shouldValidate: Boolean(errors.priceAmount) })
+      setValue('currency', preview.price.currency, { shouldDirty: true })
+      auto.priceAmount = text
+      auto.currency = preview.price.currency
+      filled = true
+    }
+    return filled
+  }
+
+  const shopStatus = useShopLinkFill(url ?? '', item?.url ?? '', applyShopPage)
+  const shopNote = shopStatus === 'loading'
+    ? t('itemForm.shop.loading')
+    : shopStatus === 'filled'
+      ? t('itemForm.shop.filled')
+      : shopStatus === 'nothing' ? t('itemForm.shop.nothing') : undefined
 
   const onSubmit = handleSubmit(async (values) => {
     const fields = toItemFields(values)
@@ -125,23 +175,14 @@ export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props)
       )}
 
       <TextField
-        label={t('itemForm.name')}
-        placeholder={t('itemForm.namePlaceholder')}
-        maxLength={ITEM_LIMITS.title + 20}
-        autoFocus={!isEdit}
-        locked={reserved}
-        {...register('title')}
-        errors={errorMessages(errors.title)}
-      />
-
-      <TextField
         label={t('itemForm.url')}
         labelNote={urlLocked ? undefined : t('common.optional')}
         type='url'
         inputMode='url'
         placeholder='https://'
+        autoFocus={!isEdit}
         locked={urlLocked}
-        hint={reserved && !urlLocked ? t('itemForm.urlOnce') : undefined}
+        hint={shopNote ?? (reserved && !urlLocked ? t('itemForm.urlOnce') : urlLocked ? undefined : t('itemForm.urlFillHint'))}
         {...register('url')}
         errors={errorMessages(errors.url)}
       />
@@ -158,6 +199,16 @@ export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props)
           errors={errorMessages(errors.altUrl)}
         />
       )}
+
+      <TextField
+        label={t('itemForm.name')}
+        requiredMark
+        placeholder={t('itemForm.namePlaceholder')}
+        maxLength={ITEM_LIMITS.title + 20}
+        locked={reserved}
+        {...register('title')}
+        errors={errorMessages(errors.title)}
+      />
 
       {/* Price: amount + currency side by side. "12,99" turns into "12.99" while typing. */}
       <fieldset className='flex flex-col gap-1.5'>
@@ -210,7 +261,7 @@ export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props)
         )}
       </fieldset>
 
-      <PhotoPicker value={photo} onChange={setPhoto} error={photoError} onError={setPhotoError} />
+      <PhotoPicker value={photo} onChange={setPhoto} error={photoError} onError={setPhotoError} searching={shopStatus === 'loading'} />
 
       <TextArea
         label={t('itemForm.note')}

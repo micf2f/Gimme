@@ -10,6 +10,8 @@ type Props = {
   /** Client-side problems (wrong type, too big) and photo errors from the server */
   error: string | null
   onError: (message: string | null) => void
+  /** The shop page from the Link field is being read: the empty box says it's looking for a photo */
+  searching?: boolean
 }
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
@@ -27,7 +29,7 @@ function isWebUrl(value: string) {
  * One photo per wish, three ways in: choose/drop a file, paste a screenshot (Ctrl/⌘+V anywhere in the dialog),
  * or paste an image link (the server downloads it on save, so shops that block embedding still work).
  */
-export default function PhotoPicker({ value, onChange, error, onError }: Props) {
+export default function PhotoPicker({ value, onChange, error, onError, searching = false }: Props) {
   const { t } = useTranslation()
   const id = useId()
   const fileInput = useRef<HTMLInputElement>(null)
@@ -149,7 +151,7 @@ export default function PhotoPicker({ value, onChange, error, onError }: Props) 
               </div>
               {value.kind === 'url' && (
                 <p className='truncate text-xs text-muted' title={value.url}>
-                  {t('photo.fromLink', { url: value.url })}
+                  {value.fromShop ? t('photo.fromShop') : t('photo.fromLink', { url: value.url })}
                 </p>
               )}
               <div className='flex flex-wrap gap-2'>
@@ -173,7 +175,10 @@ export default function PhotoPicker({ value, onChange, error, onError }: Props) 
                   dragging ? 'border-accent bg-accent/10' : 'border-border bg-surface-2/50'
                 }`}
               >
-                <PhotoIcon className='size-8 text-muted' aria-hidden='true' />
+                {searching
+                  ? <span className='my-1 size-6 animate-spin rounded-full border-2 border-muted border-t-transparent' aria-hidden='true' />
+                  : <PhotoIcon className='size-8 text-muted' aria-hidden='true' />}
+                {searching && <p className='text-sm text-muted' role='status'>{t('photo.searching')}</p>}
                 <button
                   type='button'
                   onClick={() => fileInput.current?.click()}
