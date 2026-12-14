@@ -7,9 +7,7 @@ REST API for **Gimme**, a wishlist app.
 - **Guests** don't need an account: they open the link, see the list, and reserve a gift so two people don't buy the same thing.
 - The owner sees *that* an item is reserved, but never *who* reserved it.
 
-> **Status:** roadmap steps 1–7 are done: accounts, items with photos, sharing, guest reservations with emails, owner notifications, drag-and-drop ordering, English / Russian / Ukrainian, filling a wish from its shop link, and database migrations. Release preparation is next (see [Roadmap](#roadmap)).
-
-The frontend lives in [`../gimme-frontend`](../gimme-frontend).
+The frontend lives in [`../gimme-frontend`](../gimme-frontend). Deploying: see the [main README](../README.md#deploying-to-render).
 
 ## Stack
 
@@ -22,7 +20,7 @@ The frontend lives in [`../gimme-frontend`](../gimme-frontend).
 
 ## Getting started
 
-Requires Node.js 20+ and a MongoDB instance (local or Atlas).
+Requires Node.js 22+ and a MongoDB instance (local or Atlas).
 
 ```bash
 npm install
@@ -109,7 +107,7 @@ Emails are always sent under the name `MAIL_FROM_NAME` ("Gimme"). A failed email
 6. Photos: Brevo can't attach a photo inside the email, so wish emails load it from `PUBLIC_URL/api/images/:id/email.jpg`. Without `PUBLIC_URL` (e.g. locally), they show the theme symbol. The "wish was removed" email always shows the symbol, because the photo is deleted with the wish.
 7. To go back to SMTP, empty `BREVO_API_KEY=` and restart.
 
-**Own domain later (Resend or Brevo)**: with a domain, add it in the provider, create the DNS records it shows (DKIM, SPF, DMARC), wait for "Verified", then send from `no-reply@yourdomain`. The sender is no longer rewritten and delivery is the most reliable. Resend works over SMTP (`SMTP_HOST=smtp.resend.com`, `SMTP_PORT=465`, `SMTP_USER=resend`, `SMTP_PASS=` API key), so on Render's free plan it would need its HTTPS API added the same way as Brevo; with Brevo only `MAIL_FROM` changes.
+**Your own domain (Resend or Brevo)**: with a domain, add it in the provider, create the DNS records it shows (DKIM, SPF, DMARC), wait for "Verified", then send from `no-reply@yourdomain`. The sender is no longer rewritten and delivery is the most reliable. Resend works over SMTP (`SMTP_HOST=smtp.resend.com`, `SMTP_PORT=465`, `SMTP_USER=resend`, `SMTP_PASS=` API key), so on Render's free plan it would need its HTTPS API added the same way as Brevo; with Brevo only `MAIL_FROM` changes.
 
 `.env` changes need a server restart (`tsx watch` doesn't reload them).
 
@@ -120,13 +118,13 @@ One Atlas cluster, two databases. The database is the last part of `MONGODB_URI`
 | Database | Used by |
 |---|---|
 | `gimme` | **Production**: the real data |
-| `gimme-dev` | Local development and testing (a copy of `gimme`, made 2026-12-14) |
+| `gimme-dev` | Local development and testing |
 
 The free Atlas plan (M0) has **no automatic backups**, so take one yourself **before every release** (a release may run new migrations) and before any risky change:
 
 ```bash
 npm run db:backup                              # the database in MONGODB_URI → backups/<db>_<UTC time>/
-npm run db:restore gimme_2026-12-14_1512       # back into the database in MONGODB_URI; refuses if it has data
+npm run db:restore gimme_<date>_<time>         # back into the database in MONGODB_URI; refuses if it has data
 npm run db:restore <folder> --to gimme-check   # into another database, e.g. to look at an old backup
 npm run db:restore <folder> --force            # REPLACES the backed-up collections in a database that has data
 npm run db:copy gimme gimme-dev                # one database into another; refuses if the target has data
@@ -244,7 +242,7 @@ The password (or its hash) is never returned.
 | POST | `/user/password/reset` | — | Set new password from email link |
 | POST | `/user/email/verify` | — | Confirm the email (token from the email link) |
 | GET | `/user/me` | ✅ | Current user |
-| PATCH | `/user/me` | ✅ | Change nickname and/or theme |
+| PATCH | `/user/me` | ✅ | Change nickname, theme and/or language |
 | PUT | `/user/me/notifications` | ✅ | Turn email notifications on / off |
 | DELETE | `/user/me` | ✅ | Delete account |
 | GET | `/wishlist/me` | ✅ | Current user's wishlist (share link slug) |
@@ -598,7 +596,7 @@ A **reserved** wish needs a reason (JSON body). The frontend asks for one for ev
 { "reason": "gifted" }
 ```
 
-- `"gifted"`: the wish moves to the **archive** (an archive screen comes later): it leaves the owner's and guests' lists and stops counting towards the 30. No email; the guest's cancel link then answers "already gifted". Also allowed for a free wish.
+- `"gifted"`: the wish moves to the **archive** (kept on the server, not shown in the app): it leaves the owner's and guests' lists and stops counting towards the 30. No email; the guest's cancel link then answers "already gifted". Also allowed for a free wish.
 - `"changed_mind"`: the wish and its photo are deleted, and the guest gets a **"wish removed"** email with its card.
 
 Either way the guest's reservation slot in this list (max 3) comes back.
@@ -703,7 +701,7 @@ Same body as cancel. Changes nothing: lets the cancel page show the wish, in its
 
 ### `GET /images/:id`
 
-Public (guests will see photos too). Returns `image/webp` with `Cache-Control: immutable`, because a changed photo always gets a **new** id/path. `404` if it was deleted.
+Public (guests see photos too). Returns `image/webp` with `Cache-Control: immutable`, because a changed photo always gets a **new** id/path. `404` if it was deleted.
 
 `GET /images/:id/email.jpg`: the same photo as a JPEG at most 440 px wide (white background), for emails sent through Brevo (see [Sending emails](#sending-emails)). Same caching, `404` for an unknown or deleted id.
 
@@ -722,39 +720,17 @@ Public (guests will see photos too). Returns `image/webp` with `Cache-Control: i
 
 ---
 
-## Data model (current)
+## Data model
 
 | Collection | Fields |
 |---|---|
 | `users` | `email` (unique), `nickname`, `passwordHash` (hidden from queries by default), `theme` (theme id or null), `language` ('en' | 'ru' | 'uk', default 'en'), `emailVerifiedAt` (date or null), `notifyReservations` (boolean), timestamps |
 | `wishlists` | `ownerId` → user, `title` ("My wishlist"), `shareSlug` (random 12-char id for the share link), `itemCount` (for the 30-item limit), timestamps. One is created on sign-up. |
-| `items` | `wishlistId`, `ownerId`, `title`, `url`, `altUrl`, `imageId` → images, `imageAspect`, `price` `{ amount, currency }`, `note`, `reservation` `{ email, reservedAt, cancelTokenHash }` or null (step 4), `archivedAt` + `archivedReason` (`'gifted'`, or null = active), `position` (owner's order, smallest first: a new wish gets -(creation time in ms) so it lands first, reordering sets 0, 1, 2...; older items got it from a start-up migration), timestamps |
+| `items` | `wishlistId`, `ownerId`, `title`, `url`, `altUrl`, `imageId` → images, `imageAspect`, `price` `{ amount, currency }`, `note`, `reservation` `{ email, reservedAt, cancelTokenHash }` or null, `archivedAt` + `archivedReason` (`'gifted'`, or null = active), `position` (owner's order, smallest first: a new wish gets -(creation time in ms) so it lands first, reordering sets 0, 1, 2...; older items got it from a start-up migration), timestamps |
 | `images` | `ownerId`, `contentType` (`image/webp`), `data` (bytes), `size`, `width`, `height`, timestamps. Never modified: a new photo is a new document. |
 | `reservationrequests` | Pending (unconfirmed) reservations: `tokenHash`, `itemId`, `wishlistId`, `email`, `expiresAt` (24 h, removed automatically) |
 | `reservationquotas` | `wishlistId` + `email` (unique) → `count` of confirmed reservations (max 3), taken atomically |
 | `authtokens` | `type` (`refresh` / `password_reset` / `email_verify`), `userId`, `tokenHash` (sha256, the token itself is never stored), `expiresAt` (MongoDB deletes expired rows automatically) |
-
-## Roadmap
-
-1. ✅ **Accounts:** register, login, sessions, password reset, nickname, delete account, auto-created wishlist
-2. ✅ **Items:** owner adds, edits and deletes items, with an optional photo (file, pasted screenshot or link). **Limit: 30 items per wishlist.**
-3. ✅ **Sharing:** public read-only `GET /share/:slug` (guests access a wishlist **only** by link), in the owner's theme (saved on the account).
-4. ✅ **Reservations (no guest accounts):** guest enters their email → gets a "confirm reservation" email (the item stays free until then; first confirm wins) → after confirming, a second email with a cancel link. **Limit: 3 reservations per email per wishlist.** Owner sees "reserved" but not by whom. A reserved wish keeps its name and link (an "alternative link" can be added) and the guest is emailed about changes; removing it asks "gifted" (→ archive) or "changed my mind" (→ deleted, guest emailed).
-5. ✅ **Drag and drop:** the owner orders wishes by hand (`PUT /wishlist/me/items/order`); guests see the same order, new wishes go first
-6. ✅ **Translations:** English, Russian, Ukrainian: app, error codes (`errors.<code>` on the frontend) and every email, in the owner's language. Also done with it: a currency filter for guests, "get a new link" for guests whose confirm email got lost, per-theme pictures for wishes without a photo, and login / sign-up rate limits.
-7. ✅ **Migrations:** versioned database migrations with migrate-mongo, run automatically on server start (automated tests are postponed). Also done: reading the photo, name and price from a shop link
-8. **Release preparation** (in progress):
-   1. ✅ Security and dependencies: Mongoose update, `npm audit` clean on both apps, `helmet` headers, 100 KB JSON limit, clean shutdown on SIGTERM
-   2. ✅ Frontend download: RU/UK texts and pages load on demand (main file 708 → 400 KB)
-   3. ✅ One service: the API lives under `/api`, Express serves the built frontend (one address, no CORS / cross-site cookies)
-   4. Production settings: full `.env.example`, step-by-step Render guide, note on in-memory rate-limit counters
-   5. ✅ Data: `gimme` (production) and `gimme-dev` (development) databases, `npm run db:backup` / `db:restore` / `db:copy`
-   6. ✅ Share-link preview: "<nickname>’s wishlist" and a picture in the owner's theme when a link is pasted into a messenger
-   7. Big review of backend and frontend; remove unnecessary comments in code and README
-
-   Decided: Render (free plan), email through Brevo's free plan, separate dev / prod databases. Open: domain.
-
-Ideas for later: an archive screen for gifted wishes, a holidays list, email verification on sign-up, changing email, several wishlists per user, item priority / quantity / categories.
 
 ## Database migrations
 
@@ -769,8 +745,12 @@ node dist/scripts/migrate.js status    # the same from a compiled build
 
 Migrations are forward-only: there is no rollback, a mistake is fixed by a new migration. Take a database backup before deploying a release with new migrations.
 
-## Deployment notes
+## Deployment
 
-- Set `NODE_ENV=production` (cookies become `Secure`, so HTTPS is required).
-- The frontend and API must be on the **same site**, e.g. `gimme.app` + `api.gimme.app`, for `SameSite=Lax` cookies to be sent. Fully different domains would need `SameSite=None`.
-- Behind a reverse proxy (Nginx, Render, Railway…), set `TRUST_PROXY=1` (or the real number of proxies), so the rate limiter sees real client IPs instead of the proxy's.
+Step-by-step Render guide: [main README](../README.md#deploying-to-render). In short:
+
+- One service: build with `npm run build` and start with `npm start` from the repository root, with `FRONTEND_DIST=../gimme-frontend/dist`.
+- `NODE_ENV=production` makes cookies `Secure`, so the site must be served over HTTPS.
+- Behind a reverse proxy (Render, Nginx…), set `TRUST_PROXY=1` (the real number of proxies), so rate limits see real client IPs.
+- Rate-limit counters live in memory: they reset on restart and count per instance.
+- Back up the production database before deploying a release with new migrations.
