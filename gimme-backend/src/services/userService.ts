@@ -237,7 +237,7 @@ export const setNotifications = async (id: string, enabled: boolean): Promise<Pu
 
   const slot = await takeLinkEmailSlot(user._id, 'emailVerifySends')
   if (!slot) {
-    throw new AppError(429, 'tooManyLinks', 'You’ve asked for new links too many times today. Check your spam folder, or try again tomorrow')
+    throw new AppError(429, 'tooManyLinks', 'You’ve asked for new links too many times today. Check your Spam or Promotions folder, or try again tomorrow')
   }
 
   // Only the newest link works

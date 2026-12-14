@@ -356,7 +356,7 @@ When on, the owner gets an email (in their wishlist's theme, with a card of the 
 | 400 | Validation failed (`enabled` must be a boolean) |
 | 401 | `"Not authenticated"` |
 | 404 | `"User not found"` |
-| 429 | `"You’ve asked for new links too many times today. Check your spam folder, or try again tomorrow"` (the switch is still saved as on) |
+| 429 | `"You’ve asked for new links too many times today. Check your Spam or Promotions folder, or try again tomorrow"` (the switch is still saved as on) |
 
 ### `POST /user/email/verify` — confirm the email
 

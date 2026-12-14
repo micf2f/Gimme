@@ -89,7 +89,7 @@
     "label": "Email notifications",
     "hint": "Get an email when someone reserves one of your wishes or cancels a reservation. We never say who.",
     "confirmFirst": "Confirm your email first: open the link we sent to <email>{{email}}</email>.",
-    "checkSpam": "Can’t find it? Check your spam folder. You can ask for a new link {{when}}.",
+    "checkSpam": "Can’t find it? Check your Spam or Promotions folder. You can ask for a new link {{when}}.",
     "todayAt": "today at {{time}}",
     "sendAgain": "Send again",
     "linksLeft_one": "({{count}} more link today)",
@@ -130,7 +130,7 @@
     "tooMany": "Too many attempts. Please wait a few minutes and try again.",
     "sentTitle": "Check your inbox",
     "sentText": "If an account exists for <email>{{email}}</email>, we’ve sent a link to reset the password. It’s valid for 1 hour.",
-    "spam": "Don’t see it? Check your spam folder.",
+    "spam": "Don’t see it? Check your Spam or Promotions folder.",
     "limit": "You can ask for up to 3 reset links a day (the first one + 2 resends); only the newest one works.",
     "differentEmail": "Use a different email"
   },
@@ -357,7 +357,7 @@
     "alreadySent": "We already sent a confirmation link for this wish to this email. A new one will replace it.",
     "sentTo": "We sent a link to <email>{{email}}</email>.",
     "sentText": "Open it to confirm the reservation. It works for 24 hours. Until you confirm, someone else can still reserve this gift.",
-    "spam": "No email? Check the spam folder."
+    "spam": "No email? Check the Spam or Promotions folder."
   },
   "reservationLink": {
     "openList": "Open {{nickname}}’s wishlist",
@@ -402,7 +402,7 @@
     "nothingToUpdate": "Nothing to update",
     "resetLinkInvalid": "This reset link is invalid or has expired. Request a new one",
     "userNotFound": "Account not found",
-    "tooManyLinks": "You’ve asked for new links too many times today. Check your spam folder, or try again tomorrow",
+    "tooManyLinks": "You’ve asked for new links too many times today. Check your Spam or Promotions folder, or try again tomorrow",
     "wrongPassword": "Wrong password",
     "linkExpired": "This link has expired or was already used",
     "invalidRequest": "Something’s wrong with this request. Reload the page and try again",
