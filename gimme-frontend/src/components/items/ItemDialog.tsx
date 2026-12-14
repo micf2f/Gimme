@@ -305,15 +305,14 @@ function ConfirmDelete({ item, onBack, onClose, onDeleted, onStale }: {
   const { t } = useTranslation()
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // A reserved wish needs a reason: a friend may already be buying it
+  // Every wish needs a reason (user's choice): a gifted one goes to the archive, even if nobody reserved it
   const [reason, setReason] = useState<RemoveReason | null>(null)
-  const needsReason = item.isReserved
 
   async function remove() {
     setDeleting(true)
     setError(null)
     try {
-      await itemsApi.remove(item.id, needsReason ? reason ?? undefined : undefined)
+      await itemsApi.remove(item.id, reason ?? undefined)
       onDeleted?.(item.id)
       onClose()
     } catch (err) {
@@ -328,52 +327,39 @@ function ConfirmDelete({ item, onBack, onClose, onDeleted, onStale }: {
     <Modal title={t('remove.title')} onClose={onClose}>
       <div className='flex flex-col gap-4'>
         {error && <FormAlert>{error}</FormAlert>}
-        {needsReason
-          ? (
-              <>
-                <p className='text-sm text-text sm:text-base'>
-                  <Trans
-                    i18nKey='remove.reservedQuestion'
-                    values={{ title: item.title }}
-                    components={{ title: <span className='font-semibold break-words' /> }}
-                  />
-                </p>
-                <div role='radiogroup' aria-label={t('remove.why')} className='flex flex-col gap-2'>
-                  {REASONS.map(({ value, icon: Icon, key }) => {
-                    const active = reason === value
-                    return (
-                      <button
-                        key={value}
-                        type='button'
-                        role='radio'
-                        aria-checked={active}
-                        onClick={() => setReason(value)}
-                        className={`flex cursor-pointer items-start gap-3 rounded-control border px-4 py-3 text-left transition-colors funny:border-2 ${
-                          active
-                            ? 'border-accent bg-accent/10 burgundy:border-gold burgundy:bg-gold/10'
-                            : 'border-border bg-surface hover:bg-surface-2'
-                        }`}
-                      >
-                        <Icon className={`mt-0.5 size-5 shrink-0 ${active ? 'text-accent burgundy:text-gold' : 'text-muted'}`} aria-hidden='true' />
-                        <span className='flex min-w-0 flex-col gap-0.5'>
-                          <span className='text-sm font-semibold text-text sm:text-base'>{t(`remove.${key}`)}</span>
-                          <span className='text-sm text-muted'>{t(`remove.${key}Text`)}</span>
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-              </>
+        <p className='text-sm text-text sm:text-base'>
+          <Trans
+            i18nKey={item.isReserved ? 'remove.reservedQuestion' : 'remove.freeQuestion'}
+            values={{ title: item.title }}
+            components={{ title: <span className='font-semibold break-words' /> }}
+          />
+        </p>
+        <div role='radiogroup' aria-label={t('remove.why')} className='flex flex-col gap-2'>
+          {REASONS.map(({ value, icon: Icon, key }) => {
+            const active = reason === value
+            return (
+              <button
+                key={value}
+                type='button'
+                role='radio'
+                aria-checked={active}
+                onClick={() => setReason(value)}
+                className={`flex cursor-pointer items-start gap-3 rounded-control border px-4 py-3 text-left transition-colors funny:border-2 ${
+                  active
+                    ? 'border-accent bg-accent/10 burgundy:border-gold burgundy:bg-gold/10'
+                    : 'border-border bg-surface hover:bg-surface-2'
+                }`}
+              >
+                <Icon className={`mt-0.5 size-5 shrink-0 ${active ? 'text-accent burgundy:text-gold' : 'text-muted'}`} aria-hidden='true' />
+                <span className='flex min-w-0 flex-col gap-0.5'>
+                  <span className='text-sm font-semibold text-text sm:text-base'>{t(`remove.${key}`)}</span>
+                  {/* Nobody reserved a free wish: no friend, no email to mention */}
+                  <span className='text-sm text-muted'>{t(item.isReserved ? `remove.${key}Text` : `remove.${key}FreeText`)}</span>
+                </span>
+              </button>
             )
-          : (
-              <p className='text-sm text-text sm:text-base'>
-                <Trans
-                  i18nKey='remove.confirm'
-                  values={{ title: item.title }}
-                  components={{ title: <span className='font-semibold break-words' /> }}
-                />
-              </p>
-            )}
+          })}
+        </div>
         <div className='flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
           <Button type='button' variant='secondary' onClick={onBack}>{t('common.cancel')}</Button>
           <Button
@@ -381,7 +367,7 @@ function ConfirmDelete({ item, onBack, onClose, onDeleted, onStale }: {
             // A gift isn't a loss: archiving looks like a normal action
             variant={reason === 'gifted' ? 'primary' : 'danger'}
             loading={deleting}
-            disabled={needsReason && !reason}
+            disabled={!reason}
             onClick={() => void remove()}
           >
             {reason === 'gifted' ? t('remove.archive') : t('remove.remove')}

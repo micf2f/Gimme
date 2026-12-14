@@ -554,7 +554,7 @@ After a save that changed something on a reserved wish, the guest who reserved i
 
 ### `DELETE /wishlist/me/items/:itemId` 🔒
 
-A free wish: no body, it's deleted with its photo. A **reserved** wish needs a reason (JSON body):
+A **reserved** wish needs a reason (JSON body). The frontend asks for one for every wish, so gifted wishes are kept for the archive; a free wish with no body is simply deleted with its photo.
 
 ```json
 { "reason": "gifted" }

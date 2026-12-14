@@ -296,7 +296,9 @@
     "giftedText": "The wish moves to your archive. Your friend won’t get an email.",
     "changedMind": "I changed my mind",
     "changedMindText": "The wish is removed, and we’ll let your friend know by email that it’s no longer on your list.",
-    "confirm": "Remove “<title>{{title}}</title>” from your wishlist? This can’t be undone.",
+    "freeQuestion": "Why are you removing “<title>{{title}}</title>”?",
+    "giftedFreeText": "The wish moves to your archive.",
+    "changedMindFreeText": "The wish is removed. This can’t be undone.",
     "archive": "Move to archive",
     "remove": "Remove"
   },
