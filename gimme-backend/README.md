@@ -37,6 +37,7 @@ npm run dev              # http://localhost:3000 (or your PORT)
 | `npm run lint` / `npm run lint:fix` | Check / auto-fix code style (same rules as the frontend, see [CODE_STYLE.md](CODE_STYLE.md)) |
 | `npm run build` | Compile to `dist/` |
 | `npm start` | Run the compiled build |
+| `npm run db:backup` / `db:restore` / `db:copy` | Database backups and copies, see [Databases and backups](#databases-and-backups) |
 
 ### Environment variables
 
@@ -102,6 +103,30 @@ Emails are always sent under the name `MAIL_FROM_NAME` ("Gimme"). A failed email
 **Own domain later (Resend or Brevo)**: with a domain, add it in the provider, create the DNS records it shows (DKIM, SPF, DMARC), wait for "Verified", then send from `no-reply@yourdomain`. The sender is no longer rewritten and delivery is the most reliable. Resend works over SMTP (`SMTP_HOST=smtp.resend.com`, `SMTP_PORT=465`, `SMTP_USER=resend`, `SMTP_PASS=` API key), so on Render's free plan it would need its HTTPS API added the same way as Brevo; with Brevo only `MAIL_FROM` changes.
 
 `.env` changes need a server restart (`tsx watch` doesn't reload them).
+
+### Databases and backups
+
+One Atlas cluster, two databases. The database is the last part of `MONGODB_URI` (`…mongodb.net/gimme?…`).
+
+| Database | Used by |
+|---|---|
+| `gimme` | **Production**: the real data |
+| `gimme-dev` | Local development and testing (a copy of `gimme`, made 2026-12-14) |
+
+The free Atlas plan (M0) has **no automatic backups**, so take one yourself **before every release** (a release may run new migrations) and before any risky change:
+
+```bash
+npm run db:backup                              # the database in MONGODB_URI → backups/<db>_<UTC time>/
+npm run db:restore gimme_2026-12-14_1512       # back into the database in MONGODB_URI; refuses if it has data
+npm run db:restore <folder> --to gimme-check   # into another database, e.g. to look at an old backup
+npm run db:restore <folder> --force            # REPLACES the backed-up collections in a database that has data
+npm run db:copy gimme gimme-dev                # one database into another; refuses if the target has data
+```
+
+- Plain Node scripts (`src/scripts/db.ts`), no MongoDB tools to install. One EJSON file per collection (ids, dates and photo bytes keep their types) plus its indexes.
+- To back up **production**, run it with production's `MONGODB_URI` (e.g. `MONGODB_URI=… npm run db:backup`, or put it in `.env` for that one command).
+- `backups/` is git-ignored: backups hold real emails and password hashes. Keep a copy somewhere safe outside the project too.
+- A fresh `gimme-dev`: drop it in Atlas, then `npm run db:copy gimme gimme-dev`. Restarting the app on an empty database is fine as well: migrations and indexes are created on start.
 
 ## Project structure
 

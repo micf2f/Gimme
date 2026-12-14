@@ -11,7 +11,10 @@
     "start": "node dist/server.js",
     "migrate": "tsx src/scripts/migrate.ts up",
     "migrate:status": "tsx src/scripts/migrate.ts status",
-    "migrate:create": "tsx src/scripts/migrate.ts create"
+    "migrate:create": "tsx src/scripts/migrate.ts create",
+    "db:backup": "tsx src/scripts/db.ts backup",
+    "db:restore": "tsx src/scripts/db.ts restore",
+    "db:copy": "tsx src/scripts/db.ts copy"
   },
   "keywords": [],
   "author": "",

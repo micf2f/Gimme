@@ -14,6 +14,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run build` — compile to `dist/`
 - `npm start` — run the compiled `dist/server.js`
 - `npm run migrate` / `migrate:status` / `migrate:create <name>` — database migrations (see Migrations); compiled: `node dist/scripts/migrate.js up|status`
+- `npm run db:backup` / `db:restore <folder> [--to <db>] [--force]` / `db:copy <from> <to>` — `src/scripts/db.ts`: EJSON files per collection in git-ignored `backups/`; restore and copy refuse a database that has data (restore `--force` replaces). Databases: `gimme` = production, `gimme-dev` = local development (the user's `.env`). Never point test runs at `gimme`.
 
 There is no test runner configured yet. TypeScript is pinned to `~6.0.3` because `typescript-eslint` doesn't support TS 7 yet; keep it in sync with the frontend.
 
@@ -92,7 +93,7 @@ Requests go `routes/` → `controllers/` → `services/` → `models/`. Request 
 - Photos: `imageService.saveImage(ownerId, source)` takes a file buffer or a URL. URLs are **downloaded by the server** (shops that block hotlinking) through an SSRF guard: http(s) only, every resolved IP (and literal IPs, and each of ≤3 redirects) checked against private/loopback/link-local ranges, 10 s timeout, 5 MB cap. Everything goes through sharp: EXIF rotate, fit 1200×1200 (proportions kept), WebP; `saveImage` returns `{ id, aspect }` and the item stores `imageAspect` (height/width) so the frontend can reserve space. Images are immutable (a new photo = new document; the old one is deleted after the item is saved), one per item at most. `images` is a separate collection so listing items never loads bytes.
 
 ### Migrations (migrate-mongo)
-- One file per data change in `src/migrations/`, named `YYYYMMDDHHmmss-name.ts` (UTC; file-name order = run order). Make one with `npm run migrate:create <name>`. Each exports `up(db)` (`MigrationDb` = the native driver's Db) and `down = forwardOnly`: **forward-only**, a fix is a new migration (take an Atlas backup before a release).
+- One file per data change in `src/migrations/`, named `YYYYMMDDHHmmss-name.ts` (UTC; file-name order = run order). Make one with `npm run migrate:create <name>`. Each exports `up(db)` (`MigrationDb` = the native driver's Db) and `down = forwardOnly`: **forward-only**, a fix is a new migration (take a backup with `npm run db:backup` before a release: M0 has no automatic backups).
 - **They run automatically on server start**, before `listen` (`server.ts` → `config/migrations.ts` `runMigrations`, on the app's own Mongoose connection); a failing migration stops the start. The `changelog` collection records what ran; `changelog_lock` (TTL 120 s) keeps two servers from running them at once: a second one waits and retries (~3 min) instead of failing.
 - Migration files import ONLY `config/migrationKit.ts` (type + `forwardOnly`), never the runner: migrate-mongo loads each file on its own and would load the runner twice (`config.set is not a function`).
 - Dev runs the `.ts` files (tsx), production the compiled `dist/migrations/*.js`; migrate-mongo stores the full file name, so `alignChangelog` renames `.ts` ↔ `.js` entries before every run (otherwise everything would run again after a build).
