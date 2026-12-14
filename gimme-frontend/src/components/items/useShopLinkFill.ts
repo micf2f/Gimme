@@ -1,19 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { itemsApi, type LinkPreview } from '../../api/items.ts'
+import { webUrl } from '../../utils/webUrl.ts'
 
 /** How long after the last change of the Link field we look at the page (a paste = one change) */
 const DELAY_MS = 500
 
-export type ShopLinkStatus = 'idle' | 'loading' | 'filled' | 'nothing'
-
-function isWebUrl(value: string) {
-  try {
-    const { protocol, hostname } = new URL(value)
-    return (protocol === 'http:' || protocol === 'https:') && hostname.includes('.')
-  } catch {
-    return false
-  }
-}
+type ShopLinkStatus = 'idle' | 'loading' | 'filled' | 'nothing'
 
 /**
  * Watches the wish's shop link: when a new one is pasted or typed, asks the server what the page says
@@ -31,7 +23,7 @@ export function useShopLinkFill(url: string, initialUrl: string, apply: (preview
 
   useEffect(() => {
     const link = url.trim()
-    if (!isWebUrl(link) || link === lastLookedUp.current) return
+    if (!webUrl(link)?.hostname.includes('.') || link === lastLookedUp.current) return
 
     // A newer link (or closing the form) makes this lookup's answer stale
     let current = true

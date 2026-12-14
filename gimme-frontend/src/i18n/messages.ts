@@ -1,10 +1,6 @@
 import i18n from './index.ts'
 
-/**
- * Form error messages are made when the zod schemas load, long before anyone picks a language, so the schemas
- * hold translation KEYS ("errors.titleRequired") and they're translated when shown (formHelpers.errorMessages),
- * so they also switch language live. Values go along after a "|" as JSON.
- */
+/** Schemas load before any language is picked, so they hold KEYS, translated when shown; values follow a "|" as JSON */
 export const messageKey = (key: string, params?: Record<string, string | number>) =>
   params ? `${key}|${JSON.stringify(params)}` : key
 

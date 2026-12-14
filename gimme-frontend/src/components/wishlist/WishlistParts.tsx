@@ -4,15 +4,14 @@ import type { Item } from '../../api/items.ts'
 import { useAppSettings } from '../../theme/settingsContext.ts'
 import type { ViewId } from '../../theme/themes.ts'
 import Button from '../ui/Button.tsx'
+import FormAlert from '../ui/FormAlert.tsx'
+import { headingClass } from '../ui/textStyles.ts'
 import WishItem from '../WishItem.tsx'
 import MasonryGrid from './MasonryGrid.tsx'
 
-/** Pieces shared by the owner's wishlist and the guest page, so both always look the same */
+// Shared by the owner's wishlist and the guest page, so both always look the same
 
-/**
- * "Meow's wishlist" heading row; `children` = the right side (count, buttons).
- * Phone: heading on one line, the right side below. Tablet/desktop: all in one row.
- */
+/** "Meow's wishlist" row; `children` = the right side (count, buttons), under the heading on phones */
 export function WishlistHeading({ nickname, children }: { nickname: string | undefined, children?: ReactNode }) {
   const { t } = useTranslation()
   const { themeDef } = useAppSettings()
@@ -21,11 +20,10 @@ export function WishlistHeading({ nickname, children }: { nickname: string | und
   return (
     <div className='mb-4 flex flex-col gap-2 sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:gap-3 lg:mb-8'>
       <div className='flex min-w-0 items-center gap-3'>
-        <h2 className='flex min-w-0 items-center gap-2 text-2xl leading-tight sm:text-3xl lg:text-4xl mono:font-normal sky:font-bold cat:font-bold strict:font-semibold neon:font-bold neon:uppercase neon:tracking-wide funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.16em] forest:text-xl sm:forest:text-2xl lg:forest:text-3xl burgundy:font-normal burgundy:text-3xl sm:burgundy:text-4xl lg:burgundy:text-5xl'>
+        <h2 className={`flex min-w-0 items-center gap-2 text-2xl leading-tight sm:text-3xl lg:text-4xl ${headingClass} neon:tracking-wide forest:text-xl sm:forest:text-2xl lg:forest:text-3xl burgundy:text-3xl sm:burgundy:text-4xl lg:burgundy:text-5xl`}>
           <ThemeIcon className='size-6 text-accent sm:size-7 burgundy:text-gold' aria-hidden='true' />
-          {/* One line on phones (long nicknames end with …), wraps normally on bigger screens.
-              truncate clips overflow, so py/pr give script fonts (e.g. Pacifico's long f) room for
-              their descenders and overhangs; bigger screens don't clip at all */}
+          {/* One line on phones (long nicknames end with …); py/pr give script fonts (Pacifico's long f) room,
+              since truncate clips */}
           <span className='min-w-0 truncate py-[0.15em] pr-[0.08em] sm:overflow-visible sm:break-words sm:whitespace-normal'>
             {t('wishlist.heading', { nickname })}
           </span>
@@ -36,7 +34,7 @@ export function WishlistHeading({ nickname, children }: { nickname: string | und
   )
 }
 
-/** Photo / card views: Pinterest-style masonry (2 columns on phones, 3 on tablets, 4–5 on desktops); list view: one centred column */
+/** Photo / card views: masonry; list view: one centred column */
 export function WishGrid({ items, view, onOpen, onReorder }: {
   items: Item[]
   view: ViewId
@@ -85,6 +83,17 @@ export function EmptyState({ title, text, children }: { title: string, text: str
         <p className='text-sm text-muted'>{text}</p>
       </div>
       {children}
+    </div>
+  )
+}
+
+/** Loading failed */
+export function LoadError({ message, onRetry }: { message: string, onRetry: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <div className='mx-auto flex max-w-md flex-col gap-3'>
+      <FormAlert>{message}</FormAlert>
+      <Button variant='secondary' onClick={onRetry}>{t('common.tryAgain')}</Button>
     </div>
   )
 }

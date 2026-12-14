@@ -1,13 +1,8 @@
 import type { FieldError, FieldValues, Path, UseFormSetError } from 'react-hook-form'
 import { ApiError } from '../api/client.ts'
-import i18n from '../i18n/index.ts'
-import { translateMessage } from '../i18n/messages.ts'
+import { errorText, translateMessage } from '../i18n/messages.ts'
 
-/**
- * Shared React Hook Form options for every form in the app:
- * - validate everything on submit and report ALL problems at once (every field, every rule)
- * - after the first submit, re-check while typing so fixed errors disappear immediately
- */
+/** Every form: ALL problems at once on submit (every field, every rule), then re-checked while typing */
 export const formOptions = {
   mode: 'onSubmit',
   reValidateMode: 'onChange',
@@ -24,10 +19,7 @@ export function errorMessages(error: FieldError | undefined): string[] {
   return [...new Set(messages.map(translateMessage))]
 }
 
-/**
- * Shows a failed request in the form: backend validation errors go under their fields
- * (all of them), anything else becomes a message above the form (errors.root.server).
- */
+/** Backend validation errors go under their fields, anything else above the form (errors.root.server) */
 export function applyServerError<T extends FieldValues>(
   error: unknown,
   setError: UseFormSetError<T>,
@@ -44,8 +36,5 @@ export function applyServerError<T extends FieldValues>(
     }
     if (shownOnField) return
   }
-  setError('root.server', {
-    type: 'server',
-    message: error instanceof Error ? error.message : i18n.t('errors.unknown'),
-  })
+  setError('root.server', { type: 'server', message: errorText(error) })
 }

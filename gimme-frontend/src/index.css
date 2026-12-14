@@ -285,16 +285,13 @@
 }
 
 /* ------------------------------------------------------------------
- * Theme signature details on wish cards.
- * Hooks: .wish-card (with data-view = photo | card | list), .wish-photo, .wish-body
- * (WishItem.tsx and the Preview collage). Plain CSS on purpose: these are decorations
- * (pseudo-elements, animations) that would be unreadable as utility classes.
+ * Theme signature details on wish cards: .wish-card[data-view], .wish-photo, .wish-body
+ * (WishItem.tsx, the Preview collage). Decorations stay INSIDE the card: the masonry grid measures its box.
  * ------------------------------------------------------------------ */
 
 /* Neon — sharp wish cards locked in by targeting brackets; faint scan lines on photos
    (wish items only: buttons, inputs, dialogs keep the theme's normal corners) */
-/* Brackets stay INSIDE the card: the wishlist is a CSS multi-column layout, which clips anything
-   sticking out at a column's top and moves anything sticking out at the bottom into the next column */
+/* Brackets stay INSIDE the card: the masonry grid measures each card's own box */
 [data-theme='neon'] .wish-card {
   border-radius: 0;
   border-color: transparent;
@@ -354,8 +351,7 @@
 }
 
 /* Rose — polaroids taped into a scrapbook, tilted left/right, straighten on hover.
-   The tape stays INSIDE the polaroid (across its taller top edge, overlapping the photo): the wishlist
-   is a CSS multi-column layout, which moves anything sticking out above a card to the previous column */
+   The tape stays INSIDE the polaroid (across its taller top edge, overlapping the photo), like every decoration */
 [data-theme='pink'] .wish-card {
   border-radius: 0;
   padding: 18px 10px 0;
@@ -401,11 +397,9 @@
 }
 
 /* Cloudy — little clouds: puffy bottom edge, gently floating (each at its own pace).
-   The bumps are cut INSIDE the card with a mask (the last --puff px of the card), never drawn below it:
-   the wishlist is a CSS multi-column layout, which moves anything hanging below a card into the next
-   column. Mask layers: 1) everything except the bottom strip, 2) one half-ellipse per 22px tile along
-   the bottom. Layer 1 overlaps the bump row by 2px so no hairline seam shows between them. `round` stretches the tiles so a whole number of bumps fits: every card starts and ends
-   with a complete bump. (The mask also hides the card shadow, which is fine on the light sky.) */
+   The bumps are cut INSIDE the card with a mask (the last --puff px). Mask layers: 1) everything except the bottom
+   strip, overlapping the bumps by 2px so no seam shows, 2) one half-ellipse per 22px tile; `round` fits a whole
+   number of bumps. (The mask also hides the card shadow, fine on the light sky.) */
 [data-theme='sky'] .wish-card {
   --puff: 12px;
   border-color: transparent;
@@ -493,8 +487,7 @@
 
 /* Kitty — every card is a little cat: two black ears (pink inside) on its top edge, two hind paws
    (black legs, white feet) under its bottom edge. Ears and paws are cut INSIDE the card with a mask
-   (the top --ear px of the card are only ears, the bottom --foot px only paws), never drawn outside it:
-   the wishlist is a CSS multi-column layout, which moves anything sticking out of a card to another column.
+   (the top --ear px of the card are only ears, the bottom --foot px only paws), never drawn outside it.
    Each decoration image is also its own mask layer (masks use the image's alpha); --body is the card itself
    between the strips: two rectangles plus four round corners. No border: backgrounds start inside the border,
    masks outside it, so a border would shift the decorations off their masks. (The mask also hides the card

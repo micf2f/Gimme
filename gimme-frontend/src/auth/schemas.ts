@@ -1,10 +1,6 @@
 import { z } from 'zod'
 
-/**
- * Form schemas mirroring the backend rules (gimme-backend/src/validation/userSchemas.ts),
- * so users see problems before submitting. The backend stays the source of truth.
- * Messages are translation keys (src/lang), translated when shown (see i18n/messages.ts).
- */
+// Mirror the backend's rules (validation/userSchemas.ts), which stay the source of truth. Messages are lang keys.
 
 // `.pipe` runs the format check only when the email isn't empty, so an empty field shows one clear message
 const email = z.string()
@@ -36,12 +32,8 @@ export const registerSchema = z.object({
   password: newPassword,
 })
 
-export const forgotPasswordSchema = z.object({
-  email,
-})
-
-/** Guest reserving a wish on a shared list (mirrors gimme-backend/src/validation/reservationSchemas.ts) */
-export const reserveSchema = z.object({
+/** Forgot password, guest reserving a wish */
+export const emailSchema = z.object({
   email,
 })
 
@@ -67,6 +59,5 @@ export type LoginValues = z.input<typeof loginSchema>
 export type EditNicknameValues = z.input<typeof editNicknameSchema>
 export type DeleteAccountValues = z.input<typeof deleteAccountSchema>
 export type RegisterValues = z.input<typeof registerSchema>
-export type ForgotPasswordValues = z.input<typeof forgotPasswordSchema>
+export type EmailValues = z.input<typeof emailSchema>
 export type ResetPasswordValues = z.input<typeof resetPasswordSchema>
-export type ReserveValues = z.input<typeof reserveSchema>

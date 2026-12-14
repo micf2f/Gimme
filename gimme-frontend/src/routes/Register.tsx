@@ -16,10 +16,7 @@ import TextLink from '../components/ui/TextLink.tsx'
 import { useAppSettings } from '../theme/settingsContext.ts'
 import { themes } from '../theme/themes.ts'
 
-/**
- * Small round theme swatches: each circle is split into the theme's three colours. Picking one restyles the
- * page right away (same as the header's theme menu); the choice is sent with the sign-up.
- */
+/** Each circle shows the theme's three colours; a pick restyles the page at once and goes with the sign-up */
 function ThemeCircles() {
   const { t } = useTranslation()
   const { theme, setTheme } = useAppSettings()
@@ -65,7 +62,7 @@ function ThemeCircles() {
   )
 }
 
-/** Language dropdown: the page switches language right away; the choice is sent with the sign-up */
+/** Each language in its own name; switches the page at once and goes with the sign-up */
 function LanguageSelect() {
   const { t } = useTranslation()
   const { language, setLanguage } = useAppSettings()
@@ -83,7 +80,6 @@ function LanguageSelect() {
           }}
           className='h-11 w-full cursor-pointer appearance-none rounded-control border border-border bg-surface pr-10 pl-4 text-text focus:border-accent focus:ring-2 focus:ring-accent/30 focus:outline-none funny:border-2'
         >
-          {/* Each language in its own name, so anyone finds theirs */}
           {languageIds.map(code => <option key={code} value={code}>{t(`languages.${code}`)}</option>)}
         </select>
         <ChevronDownIcon className='pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted' aria-hidden='true' />
@@ -106,11 +102,9 @@ export default function Register() {
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      // Creates the account + an empty wishlist; the router then opens /wishlist
       await registerAccount({ ...values, theme: ownTheme, language: ownLanguage })
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        // "Email is already registered"
         setError('email', { type: 'server', message: error.message })
       } else {
         applyServerError(error, setError, ['nickname', 'email', 'password'])

@@ -1,21 +1,10 @@
 import { z } from 'zod'
 import { currencyDigits, ITEM_LIMITS, toMinorUnits, type ItemFields } from '../api/items.ts'
 import { messageKey } from '../i18n/messages.ts'
+import { readStored, store } from '../utils/storage.ts'
+import { webUrl } from '../utils/webUrl.ts'
 
-/**
- * Item form, mirroring gimme-backend/src/validation/itemSchemas.ts (the backend stays the source of truth).
- * Every input is a string here; `toItemFields` turns valid values into what the API wants.
- * Messages are translation keys (src/lang), translated when shown (see i18n/messages.ts).
- */
-
-function isWebUrl(value: string) {
-  try {
-    const { protocol } = new URL(value)
-    return protocol === 'http:' || protocol === 'https:'
-  } catch {
-    return false
-  }
-}
+// Mirrors the backend's validation/itemSchemas.ts. Every input is a string; `toItemFields` makes the API's values.
 
 const title = z.string()
   .trim()
@@ -27,7 +16,7 @@ const title = z.string()
 const url = z.string()
   .trim()
   .max(ITEM_LIMITS.url, messageKey('errors.linkTooLongMax', { max: ITEM_LIMITS.url }))
-  .refine(value => value === '' || isWebUrl(value), 'errors.linkInvalid')
+  .refine(value => value === '' || Boolean(webUrl(value)), 'errors.linkInvalid')
 
 // Comma is already turned into a dot while typing (see ItemForm)
 const priceAmount = z.string()
@@ -46,7 +35,7 @@ export const itemFormSchema = z.object({
   currency: z.string().length(3),
   note,
 })
-  // Checks that need the currency too (runs even when other fields have errors, so all errors show at once)
+  // Needs the currency too (runs even when other fields have errors, so all errors show at once)
   .superRefine(({ priceAmount, currency }, ctx) => {
     const value = priceAmount.trim()
     if (!/^\d+(\.\d+)?$/.test(value)) return
@@ -67,7 +56,7 @@ export const itemFormSchema = z.object({
   })
 
 export type ItemFormInput = z.input<typeof itemFormSchema>
-export type ItemFormValues = z.output<typeof itemFormSchema>
+type ItemFormValues = z.output<typeof itemFormSchema>
 
 export const itemFormFields = ['title', 'url', 'altUrl', 'priceAmount', 'currency', 'note'] as const
 
@@ -80,8 +69,6 @@ export function toItemFields(values: ItemFormValues): ItemFields {
     note: values.note || null,
   }
 }
-
-// ---------- Currencies ----------
 
 const LAST_CURRENCY_KEY = 'gimme:currency'
 
@@ -99,18 +86,6 @@ export function currencyOptions(locale: string) {
 }
 
 /** The currency used last time, so people with one currency never have to pick it again */
-export function lastCurrency(): string {
-  try {
-    return localStorage.getItem(LAST_CURRENCY_KEY) ?? 'USD'
-  } catch {
-    return 'USD'
-  }
-}
+export const lastCurrency = () => readStored(LAST_CURRENCY_KEY) ?? 'USD'
 
-export function rememberCurrency(code: string) {
-  try {
-    localStorage.setItem(LAST_CURRENCY_KEY, code)
-  } catch {
-    // storage unavailable: just default to USD next time
-  }
-}
+export const rememberCurrency = (code: string) => store(LAST_CURRENCY_KEY, code)

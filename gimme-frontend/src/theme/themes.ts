@@ -5,7 +5,7 @@ export type ViewId = 'photo' | 'card' | 'list'
 
 export type Icon = typeof Solid.HeartIcon
 
-export type ThemeIcons = {
+type ThemeIcons = {
   /** Theme identity icon: theme picker + "My wishlist" heading */
   theme: Icon
   link: Icon

@@ -1,14 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet } from 'react-router'
+import Spinner from '../components/ui/Spinner.tsx'
 import { useAuth } from './authContext.ts'
 
 function PageLoader() {
   const { t } = useTranslation()
-  return (
-    <div className='flex justify-center py-24' role='status' aria-label={t('common.loading')}>
-      <span className='size-8 animate-spin rounded-full border-2 border-border border-t-accent' />
-    </div>
-  )
+  return <Spinner label={t('common.loading')} className='py-24' />
 }
 
 /** Pages for logged-in users only. Guests (and users who just logged out) go to the preview page. */

@@ -1,7 +1,7 @@
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useSearchParams } from 'react-router'
+import { useNavigate } from 'react-router'
 import { authApi } from '../api/auth.ts'
 import { useAuth } from '../auth/authContext.ts'
 import { resetPasswordSchema, type ResetPasswordValues } from '../auth/schemas.ts'
@@ -11,12 +11,12 @@ import Button, { ButtonLink } from '../components/ui/Button.tsx'
 import FormAlert from '../components/ui/FormAlert.tsx'
 import TextField from '../components/ui/TextField.tsx'
 import TextLink from '../components/ui/TextLink.tsx'
+import { useLinkToken } from '../utils/emailLinks.ts'
 
 /** Opened from the link in the password reset email: /reset-password?token=… */
 export default function ResetPassword() {
   const { t } = useTranslation()
-  const [searchParams] = useSearchParams()
-  const token = searchParams.get('token') ?? ''
+  const token = useLinkToken()
   const navigate = useNavigate()
   const { clearSession } = useAuth()
 
@@ -29,11 +29,10 @@ export default function ResetPassword() {
   const onSubmit = handleSubmit(async ({ password }) => {
     try {
       await authApi.resetPassword(token, password)
-      // The backend logged this account out everywhere, so forget the session here too
+      // The backend logged this account out everywhere
       clearSession()
       navigate('/login', { replace: true, state: { passwordReset: true } })
     } catch (error) {
-      // An invalid / expired link has no field, so it's shown above the form
       applyServerError(error, setError, ['password'])
     }
   })

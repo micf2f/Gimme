@@ -1,7 +1,8 @@
 import { Trans, useTranslation } from 'react-i18next'
 import { CheckBadgeIcon, LinkIcon, PlusCircleIcon } from '@heroicons/react/24/solid'
+import { formatPrice } from '../api/items.ts'
 import { ButtonLink } from '../components/ui/Button.tsx'
-import { formatPrice, mockWishes } from '../data/mockWishes.ts'
+import { headingClass } from '../components/ui/textStyles.ts'
 import { useAppSettings } from '../theme/settingsContext.ts'
 import type { Icon } from '../theme/themes.ts'
 
@@ -12,14 +13,20 @@ const steps: { id: 'collect' | 'share' | 'reserve', icon: Icon }[] = [
   { id: 'reserve', icon: CheckBadgeIcon },
 ]
 
-/** A few mock wishes shown as a collage in the hero (names translated: preview.demo) */
-const showcase = mockWishes.slice(0, 6)
+/** The hero's collage: [price in USD, photo height / width]; names in preview.demo */
+const showcase = ([[48, 1.25], [299, 1], [180, 1.5], [129, 0.75], [95, 1.33], [159, 0.8]] as const).map(([dollars, aspect], i) => ({
+  price: { amount: dollars * 100, currency: 'USD' },
+  aspect,
+  image: `https://picsum.photos/seed/gimme-${i + 1}/600/${Math.round(600 * aspect)}`,
+}))
 
-const headingClass
+const heroClass
   = 'text-4xl leading-[1.1] sm:text-5xl lg:text-6xl '
     + 'mono:font-normal sky:font-bold cat:font-bold strict:font-semibold strict:tracking-tight neon:font-black neon:uppercase neon:tracking-wide '
     + 'funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.12em] forest:text-3xl sm:forest:text-4xl lg:forest:text-5xl '
     + 'burgundy:font-normal burgundy:text-5xl sm:burgundy:text-6xl lg:burgundy:text-7xl'
+
+const sectionHeadingClass = `text-2xl sm:text-3xl ${headingClass} forest:text-xl burgundy:text-4xl`
 
 export default function Preview() {
   const { t } = useTranslation()
@@ -37,7 +44,7 @@ export default function Preview() {
             {t('preview.badge')}
           </span>
 
-          <h1 className={headingClass}>
+          <h1 className={heroClass}>
             <Trans i18nKey='preview.heading' components={{ accent: <span className='text-accent' /> }} />
           </h1>
 
@@ -57,13 +64,12 @@ export default function Preview() {
           <div className='columns-2 gap-3 sm:columns-3 sm:gap-4'>
             {showcase.map((wish, i) => (
               <div
-                key={wish.id}
+                key={wish.image}
                 data-view='card'
                 className={`wish-card relative mb-3 break-inside-avoid overflow-hidden rounded-card border border-border bg-surface shadow-card sm:mb-4 funny:border-2 ${
                   i % 2 ? 'funny:rotate-2' : 'funny:-rotate-2'
                 } ${i > 3 ? 'hidden sm:block' : ''}`}
               >
-                {/* wish-card / wish-photo / wish-body: hooks for the per-theme card styles in index.css */}
                 <div className='wish-photo relative overflow-hidden'>
                   <img
                     src={wish.image}
@@ -79,8 +85,8 @@ export default function Preview() {
                   )}
                 </div>
                 <div className='wish-body px-3 py-2'>
-                  <p className='truncate text-xs font-semibold text-text sm:text-sm burgundy:font-elegant burgundy:text-[15px] burgundy:italic sm:burgundy:text-base'>{demoTitles[i] ?? wish.title}</p>
-                  <p className='text-xs text-muted'>{formatPrice(wish)}</p>
+                  <p className='truncate text-xs font-semibold text-text sm:text-sm burgundy:font-elegant burgundy:text-[15px] burgundy:italic sm:burgundy:text-base'>{demoTitles[i]}</p>
+                  <p className='text-xs text-muted'>{formatPrice(wish.price)}</p>
                 </div>
               </div>
             ))}
@@ -92,7 +98,7 @@ export default function Preview() {
       <section aria-labelledby='how-it-works'>
         <h2
           id='how-it-works'
-          className='mb-6 text-center text-2xl sm:mb-8 sm:text-3xl mono:font-normal sky:font-bold cat:font-bold strict:font-semibold neon:font-bold neon:uppercase funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.16em] forest:text-xl burgundy:font-normal burgundy:text-4xl'
+          className={`mb-6 text-center ${sectionHeadingClass} sm:mb-8`}
         >
           {t('preview.howItWorks')}
         </h2>
@@ -119,7 +125,7 @@ export default function Preview() {
 
       {/* Final call to action */}
       <section className='flex flex-col items-center gap-4 rounded-card border border-border bg-surface-2 px-5 py-10 text-center shadow-card sm:py-12 funny:border-2'>
-        <h2 className='text-2xl sm:text-3xl mono:font-normal sky:font-bold cat:font-bold strict:font-semibold neon:font-bold neon:uppercase funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.16em] forest:text-xl burgundy:font-normal burgundy:text-4xl'>
+        <h2 className={sectionHeadingClass}>
           {t('preview.readyTitle')}
         </h2>
         <p className='max-w-md text-muted'>{t('preview.readyText')}</p>

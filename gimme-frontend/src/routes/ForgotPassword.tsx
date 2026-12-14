@@ -5,7 +5,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { EnvelopeIcon } from '@heroicons/react/24/solid'
 import { authApi } from '../api/auth.ts'
 import { ApiError } from '../api/client.ts'
-import { forgotPasswordSchema, type ForgotPasswordValues } from '../auth/schemas.ts'
+import { emailSchema, type EmailValues } from '../auth/schemas.ts'
 import { applyServerError, errorMessages, formOptions } from '../forms/formHelpers.ts'
 import AuthCard from '../components/ui/AuthCard.tsx'
 import Button from '../components/ui/Button.tsx'
@@ -19,8 +19,8 @@ export default function ForgotPassword() {
 
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm({
     ...formOptions,
-    resolver: zodResolver(forgotPasswordSchema),
-    defaultValues: { email: '' } satisfies ForgotPasswordValues,
+    resolver: zodResolver(emailSchema),
+    defaultValues: { email: '' } satisfies EmailValues,
   })
 
   const onSubmit = handleSubmit(async ({ email }) => {
@@ -44,7 +44,7 @@ export default function ForgotPassword() {
     </>
   )
 
-  // The backend answers the same way whether or not the email exists, so the message stays neutral
+  // Neutral: the backend answers the same whether or not the email exists
   if (sentTo) {
     return (
       <AuthCard title={t('forgot.sentTitle')} icon={EnvelopeIcon} footer={footer}>

@@ -1,8 +1,8 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useEffect } from 'react'
 import type { LanguageId } from '../i18n/languages.ts'
 import type { ThemeDef, ThemeId, ViewId } from './themes.ts'
 
-export type AppSettings = {
+type AppSettings = {
   /** Theme on screen: the owner's on a shared wishlist, otherwise the visitor's own */
   theme: ThemeId
   themeDef: ThemeDef
@@ -13,7 +13,7 @@ export type AppSettings = {
   setThemeOverride: (theme: ThemeId | null) => void
   /** True while a page forces its theme (the switcher is hidden then) */
   themeLocked: boolean
-  /** Language on screen: works like the theme (the owner's on a shared wishlist, otherwise the visitor's own) */
+  /** Language on screen: like the theme */
   language: LanguageId
   /** The visitor's own language (localStorage; saved to the account when logged in) */
   ownLanguage: LanguageId
@@ -32,4 +32,19 @@ export function useAppSettings(): AppSettings {
     throw new Error('useAppSettings must be used inside <AppSettingsProvider>')
   }
   return ctx
+}
+
+/** Shows a page in a wishlist owner's theme and language, never stored; null = the visitor's own */
+export function useOwnerLook(theme: ThemeId | null, language: LanguageId | null) {
+  const { setThemeOverride, setLanguageOverride } = useAppSettings()
+  useEffect(() => {
+    if (!theme) return
+    setThemeOverride(theme)
+    return () => setThemeOverride(null)
+  }, [theme, setThemeOverride])
+  useEffect(() => {
+    if (!language) return
+    setLanguageOverride(language)
+    return () => setLanguageOverride(null)
+  }, [language, setLanguageOverride])
 }

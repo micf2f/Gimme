@@ -2,6 +2,7 @@ import { HomeIcon } from '@heroicons/react/24/solid'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import Button, { ButtonLink } from '../components/ui/Button.tsx'
+import { headingClass } from '../components/ui/textStyles.ts'
 
 type ErrorCode = 404 | 500
 
@@ -14,16 +15,11 @@ const codeClass
     + 'forest:font-normal forest:tracking-[0.12em] sky:font-bold cat:font-bold burgundy:font-normal burgundy:text-gold burgundy:text-[92px] sm:burgundy:text-[130px] lg:burgundy:text-[168px]'
 
 const titleClass
-  = 'text-2xl leading-tight sm:text-3xl lg:text-4xl mono:font-normal sky:font-bold cat:font-bold strict:font-semibold neon:font-bold neon:uppercase neon:tracking-wide '
-    + 'funny:font-bold forest:font-normal forest:uppercase forest:tracking-[0.16em] forest:text-xl lg:forest:text-2xl burgundy:font-normal burgundy:text-4xl lg:burgundy:text-5xl'
+  = `text-2xl leading-tight sm:text-3xl lg:text-4xl ${headingClass} neon:tracking-wide forest:text-xl lg:forest:text-2xl burgundy:text-4xl lg:burgundy:text-5xl`
 
-/**
- * Error screen in the current theme: 404 for unknown routes, 500 when a page crashed (see ErrorBoundary).
- * "Go back" returns to the previous route; when the page was opened directly (no app history) it goes home.
- */
+/** 404 for unknown routes, 500 when a page crashed (ErrorBoundary). "Go back" goes home without app history. */
 export default function ErrorPage({ code = 404, title, description }: {
   code?: ErrorCode
-  /** Override the default wording (e.g. "This wishlist doesn't exist") */
   title?: string
   description?: string
 }) {
@@ -45,7 +41,7 @@ export default function ErrorPage({ code = 404, title, description }: {
 
       <div className='mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row'>
         <Button onClick={() => (canGoBack ? navigate(-1) : navigate('/', { replace: true }))}>
-          {/* custom arrow with a thicker stroke than the heroicon */}
+          {/* thicker than the heroicon */}
           <svg className='size-4' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='3.2' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'>
             <path d='M19 12H5M11 6l-6 6 6 6' />
           </svg>

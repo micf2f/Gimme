@@ -25,7 +25,6 @@ export default function Login() {
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      // On success the auth state changes and the router sends the user to /wishlist
       await login(values)
     } catch (error) {
       applyServerError(error, setError, ['email', 'password'])

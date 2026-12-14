@@ -3,7 +3,7 @@ import type { LoginInput, Preferences, RegisterInput, User } from '../api/auth.t
 
 export type AuthStatus = 'loading' | 'authenticated' | 'guest'
 
-export type AuthState = {
+type AuthState = {
   status: AuthStatus
   user: User | null
   login: (input: LoginInput) => Promise<void>

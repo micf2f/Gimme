@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowPathIcon, LinkIcon, PhotoIcon, TrashIcon } from '@heroicons/react/24/solid'
 import { ITEM_LIMITS } from '../../api/items.ts'
+import { webUrl } from '../../utils/webUrl.ts'
 import type { PhotoState } from './photoState.ts'
 
 type Props = {
@@ -16,19 +17,7 @@ type Props = {
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
 
-function isWebUrl(value: string) {
-  try {
-    const { protocol } = new URL(value)
-    return protocol === 'http:' || protocol === 'https:'
-  } catch {
-    return false
-  }
-}
-
-/**
- * One photo per wish, three ways in: choose/drop a file, paste a screenshot (Ctrl/⌘+V anywhere in the dialog),
- * or paste an image link (the server downloads it on save, so shops that block embedding still work).
- */
+/** A file (chosen / dropped / pasted anywhere in the dialog) or an image link, which the server downloads on save */
 export default function PhotoPicker({ value, onChange, error, onError, searching = false }: Props) {
   const { t } = useTranslation()
   const id = useId()
@@ -37,7 +26,7 @@ export default function PhotoPicker({ value, onChange, error, onError, searching
   const [linkPreviewFailed, setLinkPreviewFailed] = useState(false)
   const [dragging, setDragging] = useState(false)
 
-  // Free the in-memory preview of a picked/pasted file when it's replaced or the dialog closes
+  // Frees a file's preview when it's replaced or the dialog closes
   const preview = value.kind === 'file' ? value.preview : null
   useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview)
@@ -67,7 +56,7 @@ export default function PhotoPicker({ value, onChange, error, onError, searching
     acceptFileRef.current = acceptFile
   })
 
-  // Paste a screenshot anywhere while the form is open. Pasting plain text into a field works as usual.
+  // Pasting text into a field works as usual
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
       const file = [...(event.clipboardData?.items ?? [])]
@@ -84,7 +73,7 @@ export default function PhotoPicker({ value, onChange, error, onError, searching
 
   function applyLink() {
     const url = linkText.trim()
-    if (!isWebUrl(url)) {
+    if (!webUrl(url)) {
       onError(t('photo.badLink'))
       return
     }

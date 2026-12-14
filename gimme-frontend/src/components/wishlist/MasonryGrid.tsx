@@ -29,9 +29,8 @@ type Props = {
 const estimatePhoto = (item: Item, width: number) => width * displayAspect(item)
 const estimateCard = (item: Item, width: number) => width * displayAspect(item) + (item.isReserved ? 90 : 64)
 
-// Cards slide to their new places while the order changes
 const SLIDE = 'left 200ms ease, top 200ms ease'
-// After a move, wait for the slide before the next one, so cards don't swap back and forth under the pointer
+// Wait for the slide before the next move, so cards don't swap back and forth under the pointer
 const MOVE_COOLDOWN_MS = 220
 
 const moveId = (ids: string[], id: string, toId: string) => {
@@ -45,10 +44,8 @@ const moveId = (ids: string[], id: string, toId: string) => {
 }
 
 /**
- * Photo / card views: Pinterest-style masonry (useMasonry). With `onReorder` the owner can drag wishes:
- * mouse = just grab a card (a short click still opens it), touch = press and hold ~0.5 s (a swipe still scrolls).
- * While dragging, the order changes live and the masonry re-flows; the dragged card follows the pointer
- * (DragOverlay) and its place shows faded.
+ * With `onReorder` the owner drags wishes: mouse = grab (a short click still opens), touch = hold ~0.5 s (a swipe
+ * still scrolls). The order changes live while dragging; the card follows the pointer, its place shows faded.
  */
 export default function MasonryGrid({ items, view, onOpen, onReorder }: Props) {
   // The order while a drag is going on; null = the order from props
@@ -92,12 +89,10 @@ export default function MasonryGrid({ items, view, onOpen, onReorder }: Props) {
   const onDragStart = ({ active, activatorEvent }: DragStartEvent) => {
     setActiveId(String(active.id))
     setOrder(items.map(item => item.id))
-    // A tiny buzz on phones: the long press worked
     if (typeof TouchEvent !== 'undefined' && activatorEvent instanceof TouchEvent) navigator.vibrate?.(10)
   }
 
-  // On every pointer move (not only when the card under it changes): a card reached during the cooldown
-  // still gets its turn as soon as the pointer moves again
+  // Every pointer move, so a card reached during the cooldown gets its turn on the next move
   const onDragMove = ({ active, over }: DragMoveEvent) => {
     if (!over || over.id === active.id || !dragOrderRef.current) return
     if (Date.now() - lastMoveAt.current < MOVE_COOLDOWN_MS) return
@@ -108,11 +103,10 @@ export default function MasonryGrid({ items, view, onOpen, onReorder }: Props) {
   const finish = (save: boolean) => {
     const order = dragOrderRef.current
     const changed = order && order.some((id, index) => id !== items[index]?.id)
-    // The parent updates its list in the same render, so nothing jumps back
     if (save && order && changed) onReorder?.(order)
     setOrder(null)
     setActiveId(null)
-    // The mouse-up after a drag must not count as a click that opens the wish
+    // The mouse-up after a drag isn't a click that opens the wish
     justDropped.current = true
     window.setTimeout(() => {
       justDropped.current = false

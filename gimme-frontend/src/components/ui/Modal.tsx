@@ -10,19 +10,13 @@ type Props = {
   children: ReactNode
   /** md: small forms; lg: item form; xl: item details (photo + info side by side) */
   size?: 'md' | 'lg' | 'xl'
-  /**
-   * The content shows its own heading (item details: the name sits in the info column): the dialog title is
-   * then only announced to screen readers, and the × floats in the corner instead of taking a row.
-   */
+  /** The content shows its own heading: the title is for screen readers only, the × floats in the corner */
   hideTitle?: boolean
 }
 
 const widths = { md: 'max-w-md', lg: 'max-w-xl', xl: 'max-w-3xl' }
 
-/**
- * Centered dialog over a dimmed backdrop. Closes on Escape, backdrop click or the × button.
- * Styled only with theme tokens, so every theme restyles it.
- */
+/** Closes on Escape, a backdrop click or × */
 export default function Modal({ title, description, onClose, children, size = 'md', hideTitle = false }: Props) {
   const { t } = useTranslation()
   const titleId = useId()
@@ -32,7 +26,6 @@ export default function Modal({ title, description, onClose, children, size = 'm
       if (e.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', onKey)
-    // Keep the page behind from scrolling while the dialog is open
     const { overflow } = document.body.style
     document.body.style.overflow = 'hidden'
     return () => {

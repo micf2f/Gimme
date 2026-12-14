@@ -4,16 +4,14 @@ import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/client.ts'
 import type { Item } from '../api/items.ts'
 import { shareApi, type SharedWishlist } from '../api/share.ts'
-import { wishlistApi } from '../api/wishlist.ts'
 import { useAuth } from '../auth/authContext.ts'
 import ItemDialog from '../components/items/ItemDialog.tsx'
-import Button from '../components/ui/Button.tsx'
-import FormAlert from '../components/ui/FormAlert.tsx'
-import { AllReserved, EmptyState, ListSkeleton, WishGrid, WishlistHeading } from '../components/wishlist/WishlistParts.tsx'
+import { AllReserved, EmptyState, ListSkeleton, LoadError, WishGrid, WishlistHeading } from '../components/wishlist/WishlistParts.tsx'
 import WishToolbar from '../components/wishlist/WishToolbar.tsx'
 import { useWishFilters } from '../components/wishlist/wishFilters.ts'
 import { errorText } from '../i18n/messages.ts'
-import { useAppSettings } from '../theme/settingsContext.ts'
+import { useAppSettings, useOwnerLook } from '../theme/settingsContext.ts'
+import { useMyWishlist } from '../utils/useMyWishlist.ts'
 import ErrorPage from './ErrorPage.tsx'
 
 type State =
@@ -31,7 +29,7 @@ export default function SharedWishListRoute() {
 /** What a guest sees through a share link: read-only, in the owner's theme and language. Works logged in or not. */
 function SharedWishList({ slug }: { slug: string }) {
   const { t } = useTranslation()
-  const { view, setThemeOverride, setLanguageOverride } = useAppSettings()
+  const { view } = useAppSettings()
 
   const [state, setState] = useState<State>({ status: 'loading' })
   const load = useCallback(async () => {
@@ -50,43 +48,16 @@ function SharedWishList({ slug }: { slug: string }) {
     void load()
   }, [load])
 
-  // The owner's theme while this page is open; the visitor's own theme comes back on leaving
-  const ownerTheme = state.status === 'ready' ? state.wishlist.theme : null
-  useEffect(() => {
-    if (!ownerTheme) return
-    setThemeOverride(ownerTheme)
-    return () => setThemeOverride(null)
-  }, [ownerTheme, setThemeOverride])
-
-  // The owner opened their own share link (to see what friends see): fine, but no reserving.
-  // Asks for the own wishlist (with a session refresh if needed) instead of trusting the public response.
+  // The owner opening their own link (to see what friends see): no reserving (the backend refuses it too)
   const { status: authStatus } = useAuth()
-  const [ownSlug, setOwnSlug] = useState<string | null>(null)
-  useEffect(() => {
-    if (authStatus !== 'authenticated') return
-    let cancelled = false
-    wishlistApi.getMine()
-      .then((mine) => {
-        if (!cancelled) setOwnSlug(mine.shareSlug)
-      })
-      .catch(() => {
-        // Unknown: the backend refuses owners anyway (step 4)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [authStatus])
-  const isOwnList = authStatus === 'authenticated' && ownSlug === slug
+  const loggedIn = authStatus === 'authenticated'
+  const mine = useMyWishlist(loggedIn)
+  const isOwnList = loggedIn && mine?.shareSlug === slug
 
-  // The owner's language too: the whole page (and the reserve form) reads like the owner's emails.
-  // Not on the owner's own list: there it follows the account menu, which saves it for friends too
-  // (the language loaded with the page would go stale after a switch).
-  const ownerLanguage = state.status === 'ready' && !isOwnList ? state.wishlist.language : null
-  useEffect(() => {
-    if (!ownerLanguage) return
-    setLanguageOverride(ownerLanguage)
-    return () => setLanguageOverride(null)
-  }, [ownerLanguage, setLanguageOverride])
+  // The owner's theme and language, so the page reads like the owner's emails. Not the language on the owner's own
+  // list: there it follows the account menu (the language loaded with the page would go stale after a switch).
+  const ready = state.status === 'ready' ? state.wishlist : null
+  useOwnerLook(ready?.theme ?? null, ready && !isOwnList ? ready.language : null)
 
   const [openId, setOpenId] = useState<string | null>(null)
   const closeDialog = useCallback(() => setOpenId(null), [])
@@ -108,7 +79,7 @@ function SharedWishList({ slug }: { slug: string }) {
 
   return (
     <section>
-      {/* While loading the nickname is unknown: keep the row's height with an invisible placeholder */}
+      {/* The nickname isn't known while loading: an empty row keeps the height */}
       {state.status === 'ready'
         ? (
             <WishlistHeading nickname={state.wishlist.ownerNickname}>
@@ -126,18 +97,13 @@ function SharedWishList({ slug }: { slug: string }) {
       {state.status === 'loading' && <ListSkeleton />}
 
       {state.status === 'error' && (
-        <div className='mx-auto flex max-w-md flex-col gap-3'>
-          <FormAlert>{state.message}</FormAlert>
-          <Button
-            variant='secondary'
-            onClick={() => {
-              setState({ status: 'loading' })
-              void load()
-            }}
-          >
-            {t('common.tryAgain')}
-          </Button>
-        </div>
+        <LoadError
+          message={state.message}
+          onRetry={() => {
+            setState({ status: 'loading' })
+            void load()
+          }}
+        />
       )}
 
       {state.status === 'ready' && items.length === 0 && (
@@ -152,7 +118,7 @@ function SharedWishList({ slug }: { slug: string }) {
           <p>{t('shared.ownBanner')}</p>
           {/* Hover line is a bottom border, not text-decoration, so it runs under the arrow too */}
           <Link to='/wishlist' className='inline-flex shrink-0 items-center gap-1.5 border-b border-transparent font-medium whitespace-nowrap text-accent hover:border-current burgundy:text-gold'>
-            {/* ↖, the mirror of the details' "Show in shop ↗"; drawn by hand to be a little bolder than the heroicon */}
+            {/* ↖, the mirror of "Show in shop ↗", a little bolder than the heroicon */}
             <svg className='size-3.5 shrink-0' viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2.6' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'>
               <path d='M18 18 6 6M6 6h9M6 6v9' />
             </svg>

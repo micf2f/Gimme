@@ -14,7 +14,7 @@ export type User = {
   emailVerified: boolean
   /** The notifications switch. On + not verified = waiting for the confirm link */
   notifyReservations: boolean
-  /** While waiting for the confirm link: no new link can be sent until then (ISO; first email + 1 resend a day) */
+  /** While waiting for the confirm link: no new link until then (ISO; first email + 2 resends a day) */
   newLinkAvailableAt: string | null
   /** While waiting: confirm links that can still be sent today */
   newLinksLeft: number
@@ -31,7 +31,6 @@ export const authApi = {
   login: (input: LoginInput) => request<User>('/user/login', { method: 'POST', body: input }),
   logout: () => request<{ message: string }>('/user/logout', { method: 'POST' }),
   me: () => request<User>('/user/me', { auth: true }),
-  /** Send one or more fields */
   updateMe: (input: { nickname?: string } & Preferences) => request<User>('/user/me', { method: 'PATCH', body: input, auth: true }),
   /** 403 "Wrong password" if the password doesn't match */
   deleteMe: (password: string) =>

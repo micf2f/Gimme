@@ -10,16 +10,15 @@ import LanguageSwitcher from './LanguageSwitcher.tsx'
 export default function Header() {
   const { status } = useAuth()
   const loggedIn = status === 'authenticated'
-  // Not shown while the session is still being checked, so it doesn't flash for logged-in users
+  // Not while the session is being checked, so it doesn't flash for logged-in users
   const guest = status === 'guest'
-  // A shared wishlist shows the owner's theme: visitors may switch the view, but not the theme
+  // A shared wishlist is in the owner's theme and language: visitors may switch only the view
   const { themeLocked } = useAppSettings()
 
   return (
     <header className='sticky top-0 z-20 border-b border-border bg-surface/80 backdrop-blur-md neon:bg-bg/70 forest:border-transparent forest:bg-accent burgundy:border-gold/25 burgundy:bg-bg/80'>
       <div className='mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-2 px-4 sm:h-16 sm:px-6 lg:px-8'>
-        {/* "/" shows the preview to guests and redirects logged-in users to their wishlist */}
-        {/* Logo = the favicon, the same in every theme (user's choice); the word keeps each theme's style */}
+        {/* The favicon, the same in every theme (user's choice); the word is styled per theme */}
         <Link to='/' className='flex shrink-0 items-center gap-2 sm:gap-2.5'>
           <img src='/favicon.svg' alt='' className='size-7 shrink-0 sm:size-8' />
           <span
@@ -30,7 +29,7 @@ export default function Header() {
         </Link>
         <div className='flex items-center gap-1.5 sm:gap-3'>
           {(loggedIn || themeLocked) && <ViewSwitcher />}
-          {/* Logged out only (the account menu has it otherwise); a shared wishlist is shown in the owner's language */}
+          {/* Logged out only: the account menu has it otherwise */}
           {guest && !themeLocked && <LanguageSwitcher />}
           {!themeLocked && <ThemeSwitcher />}
           {guest && <LoginButton />}

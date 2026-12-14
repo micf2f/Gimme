@@ -15,11 +15,7 @@ function formatWhen(iso: string) {
   return `${at.toLocaleDateString(locale, { month: 'short', day: 'numeric' })}, ${time}`
 }
 
-/**
- * Account menu row: "Email notifications" switch with a short explanation.
- * The first turn-on with an unconfirmed email sends a confirm link: until it's opened the switch shows on,
- * with "check your inbox" and "Send again". After that on / off is instant.
- */
+/** Turning it on with an unconfirmed email sends a confirm link: until it's opened, "check your inbox" + "Send again" */
 export default function NotificationsToggle() {
   const { t } = useTranslation()
   const { user, setNotifications, reloadUser } = useAuth()
@@ -29,7 +25,7 @@ export default function NotificationsToggle() {
   if (!user) return null
   const on = user.notifyReservations
   const waiting = on && !user.emailVerified
-  // First email + 1 resend a day: after that, say when the next link can be asked for instead of "Send again"
+  // Over the daily limit: when the next link can be asked for, instead of "Send again"
   const nextLinkAt = user.newLinkAvailableAt && new Date(user.newLinkAvailableAt) > new Date() ? user.newLinkAvailableAt : null
 
   async function change(enabled: boolean) {
@@ -39,7 +35,7 @@ export default function NotificationsToggle() {
       await setNotifications(enabled)
     } catch (err) {
       setError(errorText(err))
-      // Daily limit reached: reload to learn when a new link can be sent
+      // Reload to learn when a new link can be sent
       if (err instanceof ApiError && err.status === 429) void reloadUser()
     } finally {
       setBusy(false)
@@ -59,7 +55,6 @@ export default function NotificationsToggle() {
       >
         <BellIcon className='size-4 shrink-0 text-muted' aria-hidden='true' />
         <span className='flex-1'>{t('notifications.label')}</span>
-        {/* The switch: the theme's own corner style, like every other control */}
         <span
           aria-hidden='true'
           className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-control border transition-colors ${
@@ -74,7 +69,7 @@ export default function NotificationsToggle() {
         </span>
       </button>
 
-      {/* Quiet info box (the "confirm your email" box below is accent-tinted, so the two never look alike) */}
+      {/* Quiet, unlike the accent-tinted "confirm your email" box below */}
       <div
         id='notifications-hint'
         className='mx-2 mt-0.5 mb-1 flex items-start gap-2 rounded-[min(var(--radius-control),0.75rem)] border border-border bg-surface-2 px-3 py-2 text-xs leading-relaxed text-muted funny:border-2'
@@ -105,7 +100,6 @@ export default function NotificationsToggle() {
                     {t('notifications.sendAgain')}
                   </button>
                 )}
-            {/* The daily limit, so nobody is surprised when "Send again" goes away */}
             {!nextLinkAt && (
               <span className='text-muted'>
                 {' '}

@@ -4,10 +4,7 @@ import ErrorPage from '../routes/ErrorPage.tsx'
 type Props = { children: ReactNode }
 type State = { failed: boolean }
 
-/**
- * Catches crashes while rendering a page and shows the themed 500 page instead of a blank screen.
- * Layout gives it key={pathname}, so moving to another page resets it.
- */
+/** The themed 500 page instead of a blank screen; Layout resets it per route */
 export default class ErrorBoundary extends Component<Props, State> {
   state: State = { failed: false }
 

@@ -12,14 +12,9 @@ import FormAlert from '../ui/FormAlert.tsx'
 import Modal from '../ui/Modal.tsx'
 import TextField from '../ui/TextField.tsx'
 
-/** What disappears with the account: shown in step 1 so nobody deletes by accident */
 const losses = ['account', 'wishlist', 'links', 'reservations'] as const
 
-/**
- * Two-step account deletion:
- * 1. "Are you sure?" with everything that will be lost
- * 2. confirm with the password → delete
- */
+/** Two steps: "are you sure?" with everything that's lost, then the password */
 export default function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const { deleteAccount } = useAuth()
@@ -33,11 +28,10 @@ export default function DeleteAccountDialog({ onClose }: { onClose: () => void }
 
   const onSubmit = handleSubmit(async ({ password }) => {
     try {
-      // On success the user becomes a guest and the router opens the preview page
       await deleteAccount(password)
     } catch (error) {
       if (error instanceof ApiError && error.status === 403) {
-        // "Wrong password": the session is fine, show it under the field
+        // "Wrong password" goes under the field
         setError('password', { type: 'server', message: error.message })
       } else {
         applyServerError(error, setError, ['password'])

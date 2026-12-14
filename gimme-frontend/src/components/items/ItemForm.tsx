@@ -18,6 +18,7 @@ import {
   type ItemFormInput,
 } from '../../forms/itemSchema.ts'
 import Button from '../ui/Button.tsx'
+import { ErrorList } from '../ui/Field.tsx'
 import FormAlert from '../ui/FormAlert.tsx'
 import TextArea from '../ui/TextArea.tsx'
 import TextField from '../ui/TextField.tsx'
@@ -50,7 +51,6 @@ function initialValues(item?: Item): ItemFormInput {
 export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props) {
   const { t } = useTranslation()
   const { language } = useAppSettings()
-  // Currency names in the language on screen
   const currencies = useMemo(() => currencyOptions(locales[language]), [language])
   const isEdit = Boolean(item)
   const existingSrc = item ? itemImageSrc(item) : null
@@ -73,8 +73,7 @@ export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props)
   const currency = useWatch({ control, name: 'currency' })
   const url = useWatch({ control, name: 'url' })
 
-  // Shop link → photo, name and price from the page, but only into what's still empty. What we filled in
-  // ourselves (and the person didn't change) may be replaced when they switch to another shop link.
+  // Fills only what's empty; what it filled itself (and the person didn't change) the next shop link may replace
   const filledByShop = useRef<{ title?: string, priceAmount?: string, currency?: string }>({})
   const latestPhoto = useRef(photo)
   useEffect(() => {
@@ -210,8 +209,8 @@ export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props)
         errors={errorMessages(errors.title)}
       />
 
-      {/* Price: amount + currency side by side. "12,99" turns into "12.99" while typing. */}
-      <fieldset className='flex flex-col gap-1.5'>
+      {/* "12,99" turns into "12.99" while typing */}
+      <fieldset className='flex min-w-0 flex-col gap-1.5'>
         <legend className='mb-1.5 text-sm font-medium text-text'>
           {t('common.price')}
           {' '}
@@ -254,11 +253,7 @@ export default function ItemForm({ item, onSaved, onCancel, onConflict }: Props)
             </span>
           </div>
         </div>
-        {errors.priceAmount && (
-          <ul className='flex flex-col gap-0.5 text-sm text-danger'>
-            {errorMessages(errors.priceAmount).map(message => <li key={message}>{message}</li>)}
-          </ul>
-        )}
+        {errors.priceAmount && <ErrorList errors={errorMessages(errors.priceAmount)} />}
       </fieldset>
 
       <PhotoPicker value={photo} onChange={setPhoto} error={photoError} onError={setPhotoError} searching={shopStatus === 'loading'} />

@@ -4,6 +4,9 @@ import { ApiError, setSessionExpiredHandler } from '../api/client.ts'
 import { useAppSettings } from '../theme/settingsContext.ts'
 import { AuthContext, type AuthStatus } from './authContext.ts'
 
+/** A user who logged out (or switched) meanwhile isn't brought back */
+const ifSameUser = (next: User) => (current: User | null) => current?.id === next.id ? next : current
+
 export default function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [status, setStatus] = useState<AuthStatus>('loading')
@@ -69,15 +72,13 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
   const reloadUser = useCallback(async () => {
     try {
-      const me = await authApi.me()
-      setUser(current => current?.id === me.id ? me : current)
+      setUser(ifSameUser(await authApi.me()))
     } catch {
       // Not logged in here, or offline: nothing to update
     }
   }, [])
 
-  // Theme / language saves run one at a time and only the newest waiting choices are sent (merged), so quick
-  // clicks through the themes can't land on the server out of order
+  // One save at a time, the newest waiting choices merged, so quick clicks can't land out of order
   const prefsSave = useRef<{ running: boolean, next: Preferences | null }>({ running: false, next: null })
   const savePreferences = useCallback((preferences: Preferences) => {
     const queue = prefsSave.current
@@ -89,9 +90,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
         const next = queue.next
         queue.next = null
         try {
-          const saved = await authApi.updateMe(next)
-          // Don't bring a user back who logged out meanwhile
-          setUser(current => current?.id === saved.id ? saved : current)
+          setUser(ifSameUser(await authApi.updateMe(next)))
         } catch {
           // Offline etc.: it still applies on this device and is sent again with the next change
         }
@@ -100,8 +99,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     })()
   }, [])
 
-  // Right after login (or app start): the account's theme and language win over this device's. An account that
-  // never picked a theme takes the one this device already shows. Runs once per user, not on every change.
+  // Once per login: the account's theme and language win; an account without a theme takes this device's
   const { ownTheme, setTheme, setLanguage } = useAppSettings()
   const syncedUserId = useRef<string | null>(null)
   useEffect(() => {
@@ -121,7 +119,6 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
 
   const deleteAccount = useCallback(async (password: string) => {
     await authApi.deleteMe(password)
-    // The router then sends the (now) guest to the preview page
     applyUser(null)
   }, [applyUser])
 

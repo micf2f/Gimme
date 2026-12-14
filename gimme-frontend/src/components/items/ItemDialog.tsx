@@ -14,18 +14,18 @@ import {
   TrashIcon,
 } from '@heroicons/react/24/solid'
 import { ApiError } from '../../api/client.ts'
-import { displayAspect, formatPrice, hostname, itemsApi, type Item, type RemoveReason } from '../../api/items.ts'
+import { displayAspect, hostname, itemsApi, type Item, type RemoveReason } from '../../api/items.ts'
 import { currentLocale } from '../../i18n/index.ts'
 import { errorText } from '../../i18n/messages.ts'
 import { useAppSettings } from '../../theme/settingsContext.ts'
 import { ReservedBadge } from '../ReservedMark.tsx'
-import { cardBase, WishPhoto } from '../WishItem.tsx'
+import { cardBase, PriceText, WishPhoto } from '../WishItem.tsx'
 import Button from '../ui/Button.tsx'
 import FormAlert from '../ui/FormAlert.tsx'
 import Modal from '../ui/Modal.tsx'
 import ItemForm from './ItemForm.tsx'
 import ReserveForm from './ReserveForm.tsx'
-import { wishTitleLargeClass } from './titleStyles.ts'
+import { wishTitleLargeClass } from '../ui/textStyles.ts'
 
 type Props = {
   /** Item to show; omitted = "add a wish" form */
@@ -45,10 +45,7 @@ type Props = {
 
 type Step = 'details' | 'edit' | 'confirm-delete' | 'reserve'
 
-/**
- * One dialog for everything about a wish: details (photo + info), edit form, remove confirmation.
- * Without `item` it's the "add a wish" form. With `guest` it only shows the details, with a Reserve button.
- */
+/** Details → edit form → remove confirmation; without `item` the add form, with `guest` details + Reserve */
 export default function ItemDialog({ item, guest = false, shareSlug = '', ownList = false, onClose, onCreated, onUpdated, onDeleted, onStale }: Props) {
   const { t } = useTranslation()
   const [step, setStep] = useState<Step>('details')
@@ -126,7 +123,7 @@ function ItemDetails({ item, actions }: { item: Item, actions: ReactNode }) {
 
   return (
     <div className='grid gap-5 sm:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] sm:gap-7'>
-      {/* The photo wears the theme's card look (polaroid, cloud, leaf, gold frame…) via the same hooks as the list */}
+      {/* The theme's card look, through the same hooks as the list */}
       <div className='mx-auto w-full max-w-72 sm:max-w-none'>
         <div data-view='photo' data-reserved={item.isReserved || undefined} className={`${cardBase} hover:translate-y-0`}>
           <div style={{ aspectRatio: `1 / ${displayAspect(item)}` }} className='wish-photo relative overflow-hidden'>
@@ -140,39 +137,31 @@ function ItemDetails({ item, actions }: { item: Item, actions: ReactNode }) {
         {/* pr: keeps long names clear of the floating × on desktop */}
         <h3 className={`sm:pr-10 ${wishTitleLargeClass}`}>{item.title}</h3>
 
-        {/* Every detail is always shown, with a clear "none" when it's missing, so the dialog never looks empty */}
         <div className='flex flex-col gap-3'>
-          {/* Status as a label: filled theme accent when reserved, neutral grey when still free */}
           <div>
             <span
               className={`inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1 text-xs font-semibold sm:text-sm funny:border-2 neon:font-mono ${
                 item.isReserved
                   ? 'border-accent bg-accent text-accent-contrast burgundy:border-gold burgundy:bg-gold'
-                  // Neutral grey on purpose (user's choice), not a theme token: free should look quiet in every theme.
-                  // Translucent grey works on light and dark pages; dark themes get a lighter text for contrast
+                  // Neutral grey in every theme (user's choice); dark themes get a lighter text
                   : 'border-neutral-500/30 bg-neutral-500/15 text-neutral-600 strict:text-neutral-300 neon:text-neutral-300 burgundy:text-neutral-300'
               }`}
             >
               {item.isReserved
                 ? <LockClosedIcon className='size-3.5' aria-hidden='true' />
                 : <LockOpenIcon className='size-3.5' aria-hidden='true' />}
-              {/* The theme's own word, else the default (status.<theme>.* / status.* in src/lang) */}
               {t([`status.${themeDef.id}.${status}`, `status.${status}`])}
             </span>
           </div>
 
-          {/* The price is the one big line; the rest share one small, quiet style */}
           <InfoLine icon={PriceIcon} large={Boolean(item.price)}>
-            {item.price
-              ? <span className='font-semibold'>{formatPrice(item.price)}</span>
-              : <Missing>{t('wish.noPrice')}</Missing>}
+            <PriceText price={item.price} />
           </InfoLine>
 
           <InfoLine icon={ShoppingBagIcon}>
             {item.url ? <ShopLink url={item.url} label={t('wish.showInShop')} /> : <Missing>{t('wish.noLink')}</Missing>}
           </InfoLine>
 
-          {/* The second link the owner added once the main one was locked by a reservation */}
           {item.altUrl && (
             <InfoLine icon={LinkIcon}>
               <ShopLink url={item.altUrl} label={t('common.altLink')} />
@@ -190,7 +179,7 @@ function ItemDetails({ item, actions }: { item: Item, actions: ReactNode }) {
           </InfoLine>
         </div>
 
-        {/* The note in its own box, right under the info (not pushed down with the buttons when the photo is tall) */}
+        {/* Right under the info, not pushed down with the buttons by a tall photo */}
         <div className='flex items-start gap-2.5 rounded-control border border-border bg-surface-2 px-4 py-3 text-sm sm:text-base funny:border-2'>
           <ChatBubbleBottomCenterTextIcon className='mt-0.5 size-4.5 shrink-0 text-accent/70 burgundy:text-gold/70' aria-hidden='true' />
           {item.note
@@ -198,14 +187,13 @@ function ItemDetails({ item, actions }: { item: Item, actions: ReactNode }) {
             : <Missing>{t('wish.noNote')}</Missing>}
         </div>
 
-        {/* Only the actions sit at the bottom of the column */}
         {actions && <div className='mt-auto pt-2'>{actions}</div>}
       </div>
     </div>
   )
 }
 
-/** One link: "Show in shop ↗ · shop.com" (the site name in muted text, same size) */
+/** "Show in shop ↗ · shop.com" */
 function ShopLink({ url, label }: { url: string, label: string }) {
   return (
     <a href={url} target='_blank' rel='noreferrer noopener' className='group/link flex min-w-0 items-center gap-1.5'>
@@ -265,11 +253,7 @@ function GuestActions({ item, ownList, onReserve }: { item: Item, ownList: boole
   )
 }
 
-/** One line of the details: a small theme-coloured icon, then the value (no label) */
-/**
- * One line of the details: theme-coloured icon + value, no label. All small lines share one size, weight and
- * icon column (all icons 18px in a fixed-width slot so the texts line up); `large` is the price line (bigger text only).
- */
+/** Theme-coloured icon + value, no label; icons in a fixed slot so texts line up; `large` = the price line */
 function InfoLine({ icon: Icon, large = false, children }: { icon: typeof GiftIcon, large?: boolean, children: ReactNode }) {
   return (
     <div className={`flex min-w-0 items-center gap-2.5 text-text ${large ? 'text-xl sm:text-2xl' : 'text-sm sm:text-[15px]'}`}>
@@ -289,7 +273,6 @@ function formatDate(iso: string) {
   return new Intl.DateTimeFormat(currentLocale(), { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso))
 }
 
-/** Texts: remove.<key> / remove.<key>Text in src/lang */
 const REASONS: { value: RemoveReason, icon: typeof GiftIcon, key: 'gifted' | 'changedMind' }[] = [
   { value: 'gifted', icon: GiftIcon, key: 'gifted' },
   { value: 'changed_mind', icon: HeartIcon, key: 'changedMind' },

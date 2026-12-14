@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-export type CopyFeedback = 'copied' | 'failed' | null
-
 async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text)
     return true
   } catch {
-    // Older browsers / non-secure contexts: fall back to a hidden textarea
+    // Older browsers / non-secure contexts: a hidden textarea
     const textarea = document.createElement('textarea')
     textarea.value = text
     textarea.setAttribute('readonly', '')
@@ -21,12 +19,9 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/**
- * Copies text and exposes short-lived feedback ('copied' / 'failed') that resets after `resetMs`,
- * e.g. to show "Link copied!" for a few seconds.
- */
+/** Copies text; `feedback` ('copied' / 'failed') shows for a few seconds */
 export function useCopyToClipboard(resetMs = 2500) {
-  const [feedback, setFeedback] = useState<CopyFeedback>(null)
+  const [feedback, setFeedback] = useState<'copied' | 'failed' | null>(null)
   const timer = useRef<number | undefined>(undefined)
 
   useEffect(() => () => window.clearTimeout(timer.current), [])

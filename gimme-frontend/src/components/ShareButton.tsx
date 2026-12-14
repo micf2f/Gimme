@@ -7,7 +7,7 @@ type Props = {
   url: string | null
 }
 
-/** Round icon button that copies the guest share link and shows "Link copied!" under it for a few seconds */
+/** Copies the guest link; "Link copied!" shows under it for a few seconds */
 export default function ShareButton({ url }: Props) {
   const { t } = useTranslation()
   const { feedback, copy } = useCopyToClipboard()
@@ -33,7 +33,7 @@ export default function ShareButton({ url }: Props) {
         {copied ? <CheckIcon className='size-4' aria-hidden='true' /> : <ShareIcon className='size-4' aria-hidden='true' />}
       </button>
 
-      {/* Polite live region: screen readers announce the result too */}
+      {/* Screen readers announce the result too */}
       <p
         role='status'
         aria-live='polite'

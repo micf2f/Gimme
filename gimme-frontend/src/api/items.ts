@@ -82,36 +82,31 @@ export const itemsApi = {
   /** 409 for a change of a reserved wish's name / locked link, or when it got reserved meanwhile */
   update: (id: string, fields: Partial<ItemFields>, photo: PhotoChange) =>
     request<Item>(`/wishlist/me/items/${id}`, { method: 'PATCH', body: itemBody(fields, photo), auth: true }),
-  /**
-   * A reserved wish needs a reason (409 without one): `gifted` moves it to the archive (no email),
-   * `changed_mind` deletes it and emails the guest. A free wish needs none.
-   */
   /** Drag-and-drop: every wish id in the new order; answers with the list in that order (409 = list changed meanwhile) */
   reorder: (ids: string[]) =>
     request<{ items: Item[], limit: number }>('/wishlist/me/items/order', { method: 'PUT', body: { ids }, auth: true }),
   /** Reads the photo, name and price from a shop page. Never fails because of the page: all null instead. */
   linkPreview: (url: string) =>
     request<LinkPreview>('/wishlist/me/items/link-preview', { method: 'POST', body: { url }, auth: true }),
+  /**
+   * A reserved wish needs a reason (409 without one): `gifted` moves it to the archive (no email),
+   * `changed_mind` deletes it and emails the guest. A free wish needs none.
+   */
   remove: (id: string, reason?: RemoveReason) =>
     request<null>(`/wishlist/me/items/${id}`, { method: 'DELETE', body: reason ? { reason } : undefined, auth: true }),
 }
 
-/** Full photo URL (mock/demo data may already use absolute URLs) */
+/** Full photo URL */
 export function itemImageSrc(item: Pick<Item, 'imagePath'>): string | null {
   if (!item.imagePath) return null
   return /^https?:\/\//.test(item.imagePath) ? item.imagePath : `${API_URL}${item.imagePath}`
 }
 
-/**
- * Space to reserve for a photo in the photo/card views: its own proportions, but very tall
- * screenshots or very wide banners are cropped a little so one item can't take over the column.
- */
+/** Photo / card views: the photo's own proportions, clamped so one wish can't take over the column */
 export function displayAspect(item: Pick<Item, 'imagePath' | 'imageAspect'>): number {
   if (!item.imagePath || !item.imageAspect) return 1
   return Math.min(Math.max(item.imageAspect, 0.5), 1.8)
 }
-
-// ---------- Money ----------
 
 /** How many minor digits a currency has: USD 2, JPY 0, KWD 3 */
 export function currencyDigits(currency: string): number {
@@ -122,12 +117,7 @@ export function currencyDigits(currency: string): number {
   }
 }
 
-/**
- * Shop prices change (sales…), so every price is shown as approximate, number then currency code:
- * "~1,800 UAH", "~48.99 USD". No currency signs. Cents appear only when there are any.
- * Numbers follow the language on screen: "~1,800.50 UAH" in English, "~1 800,50 UAH" in Russian / Ukrainian
- * (same as the emails, backend utils/price.ts).
- */
+/** Approximate (shop prices change): "~1,800 UAH", "~48.99 USD", cents only when any, in the screen's locale (like the emails) */
 export function formatPrice({ amount, currency }: Price): string {
   const digits = currencyDigits(currency)
   const fractionDigits = amount % 10 ** digits !== 0 ? digits : 0

@@ -14,7 +14,7 @@ const base
 const variants: Record<Variant, string> = {
   primary: 'bg-accent text-accent-contrast hover:brightness-110 neon:shadow-[0_0_18px_rgb(34_211_238/0.45)] burgundy:bg-gold burgundy:shadow-[0_8px_24px_-10px_rgb(214_178_124/0.6)] burgundy:hover:brightness-105',
   secondary: 'border border-border bg-surface text-text hover:bg-surface-2 funny:bg-surface burgundy:border-gold/45 burgundy:bg-transparent burgundy:text-gold burgundy:hover:bg-gold/10',
-  // Destructive actions (delete account). text-bg keeps contrast: white on red in light themes, dark on light red in dark ones
+  // text-bg keeps contrast: white on red in light themes, dark on light red in dark ones
   danger: 'bg-danger text-bg hover:brightness-110',
 }
 
@@ -33,7 +33,6 @@ export default function Button({ variant = 'primary', loading = false, className
   )
 }
 
-/** Router link styled as a button */
 export function ButtonLink({ variant = 'primary', className = '', ...props }: LinkProps & { variant?: Variant }) {
   return <Link className={buttonClass(variant, className)} {...props} />
 }

@@ -2,20 +2,16 @@ import { useTranslation } from 'react-i18next'
 import { LockClosedIcon, PaperAirplaneIcon } from '@heroicons/react/24/solid'
 import { useAppSettings } from '../theme/settingsContext.ts'
 
-/**
- * "Reserved" state of a wish, one look per theme. The owner sees THAT an item is reserved, never by whom.
- * Sizes, positions and photo dimming live in index.css ("Reserved wishes" section); the badge sits inside
- * .wish-photo, so it stays inside the card (the wishlist is a multi-column layout).
- */
+// "Reserved", one look per theme; sizes, positions and photo dimming live in index.css ("Reserved wishes")
 
-/** Short line under the price, in each theme's voice (reservedNote.<theme> in src/lang, else the default status) */
+/** Short line under the price, in the theme's voice (reservedNote.<theme>, else the default status) */
 export function ReservedNote() {
   const { t } = useTranslation()
   const { theme } = useAppSettings()
   return <span className='reserved-note mt-1 block text-xs font-medium sm:text-[13px]'>{t([`reservedNote.${theme}`, 'status.reserved'])}</span>
 }
 
-/** Mark drawn on the photo (its words: reservedBadge.<theme> in src/lang, else the theme's status word) */
+/** Mark on the photo (reservedBadge.<theme>, else the theme's status word) */
 export function ReservedBadge() {
   const { t } = useTranslation()
   const { theme } = useAppSettings()
@@ -34,9 +30,6 @@ export function ReservedBadge() {
           </svg>
         </span>
       )
-    case 'funny':
-      // Tilted yellow "TAKEN!" banner across the whole photo, like a party streamer
-      return <span className='reserved-badge' aria-hidden='true'>{label}</span>
     case 'sky':
       // Blue bar along the bottom of the photo: the gift is already "flying" to you
       return (
@@ -80,8 +73,6 @@ export function ReservedBadge() {
           </svg>
         </span>
       )
-    case 'forest':
-      return <span className='reserved-badge' aria-hidden='true'>{label}</span>
     case 'cat':
       // Charcoal "Claimed" tag (her black fur) with a white paw print
       return (
@@ -96,5 +87,8 @@ export function ReservedBadge() {
           {label}
         </span>
       )
+    default:
+      // Confetti, Matcha: the words only
+      return <span className='reserved-badge' aria-hidden='true'>{label}</span>
   }
 }
