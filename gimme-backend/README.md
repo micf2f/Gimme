@@ -744,16 +744,16 @@ Public (guests will see photos too). Returns `image/webp` with `Cache-Control: i
 5. ✅ **Drag and drop:** the owner orders wishes by hand (`PUT /wishlist/me/items/order`); guests see the same order, new wishes go first
 6. ✅ **Translations:** English, Russian, Ukrainian: app, error codes (`errors.<code>` on the frontend) and every email, in the owner's language. Also done with it: a currency filter for guests, "get a new link" for guests whose confirm email got lost, per-theme pictures for wishes without a photo, and login / sign-up rate limits.
 7. ✅ **Migrations:** versioned database migrations with migrate-mongo, run automatically on server start (automated tests are postponed). Also done: reading the photo, name and price from a shop link
-8. **Release preparation** (planned 2026-12-11):
-   1. Security and dependencies: update Mongoose (critical `mongodb` driver advisory), `npm audit` on both apps, `helmet` headers, JSON body size limit, clean shutdown on SIGTERM
-   2. Frontend bundle: load RU/UK translations on demand, split pages into separate files (705 KB → smaller)
-   3. One service in production: Express serves the built frontend (one address: no CORS / cross-site cookie problems), SPA fallback for `/share/…` and `/reservations/…`
-   4. Production settings: full `.env.example`, step-by-step deploy guide, note on in-memory rate-limit counters
-   5. Data: production database `gimme`, development gets its own `gimme-dev` copy; `mongodump` backup before each release
-   6. Share-link preview: "<nickname>'s wishlist" title and picture when a share link is pasted into a messenger
+8. **Release preparation** (in progress):
+   1. ✅ Security and dependencies: Mongoose update, `npm audit` clean on both apps, `helmet` headers, 100 KB JSON limit, clean shutdown on SIGTERM
+   2. ✅ Frontend download: RU/UK texts and pages load on demand (main file 708 → 400 KB)
+   3. ✅ One service: the API lives under `/api`, Express serves the built frontend (one address, no CORS / cross-site cookies)
+   4. Production settings: full `.env.example`, step-by-step Render guide, note on in-memory rate-limit counters
+   5. ✅ Data: `gimme` (production) and `gimme-dev` (development) databases, `npm run db:backup` / `db:restore` / `db:copy`
+   6. ✅ Share-link preview: "<nickname>’s wishlist" and a picture in the owner's theme when a link is pasted into a messenger
    7. Big review of backend and frontend; remove unnecessary comments in code and README
 
-   Open questions: hosting (Render free / paid / VPS), domain, email (Gmail SMTP vs Resend / Brevo), dev / prod database split
+   Decided: Render (free plan), email through Brevo's free plan, separate dev / prod databases. Open: domain.
 
 Ideas for later: an archive screen for gifted wishes, a holidays list, email verification on sign-up, changing email, several wishlists per user, item priority / quantity / categories.
 

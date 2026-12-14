@@ -52,7 +52,7 @@ Requests go `routes/` → `controllers/` → `services/` → `models/`. Request 
 - Responses: `{ data: ... }` on success, `{ code, message, params?, errors? }` on error.
 
 ### Auth
-- Access JWT (15 min, cookie `gimme_access`) + random refresh token (30 days, cookie `gimme_refresh`, path `/user`). Both httpOnly, sameSite lax.
+- Access JWT (15 min, cookie `gimme_access`) + random refresh token (30 days, cookie `gimme_refresh`, path `/api/user`). Both httpOnly, sameSite lax.
 - Refresh, password-reset and email-confirm tokens are random strings stored only as sha256 hashes in `authtokens` (`type: 'refresh' | 'password_reset' | 'email_verify'`, TTL index on `expiresAt`). Always filter by `type`. `POST /user/refresh` deletes the used token and issues a new pair (one-time use).
 - Password reset: `forgot` always answers the same (no email enumeration), keeps only the newest link (1 h), sends without awaiting, and is rate-limited (5 / 15 min / IP) plus per account: first email + 2 resends per 24 h (`user.passwordResetSends`), over the limit it silently sends nothing. `reset` consumes the token, sets the new hash and deletes **all** the user's tokens (logs out every device).
 - Login / sign-up limits (`userRoutes.ts`, express-rate-limit, in memory): login counts only FAILED attempts, 5 / 15 min per email (key = normalised email, any email, so no enumeration) + 20 / 15 min per IP → 429 `tooManyLogins` (`params.minutes`); sign-up 3 / hour per IP, only created accounts count → 429 `tooManySignups`. Testing: restart the test server to clear the counters.
