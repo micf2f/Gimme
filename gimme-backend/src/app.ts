@@ -4,7 +4,7 @@ import express from 'express'
 import helmet from 'helmet'
 import { env, isProd } from './config/env.js'
 import { frontend, serveFrontend } from './config/frontend.js'
-import { errorHandler } from './middleware/errorHandler.js'
+import { errorHandler, notFound } from './middleware/errorHandler.js'
 import imageRoutes from './routes/imageRoutes.js'
 import reservationRoutes from './routes/reservationRoutes.js'
 import shareRoutes from './routes/shareRoutes.js'
@@ -15,9 +15,8 @@ const app = express()
 
 app.set('trust proxy', env.TRUST_PROXY)
 
-// Security headers. Photos (/api/images) may be loaded cross-origin (frontend on another origin in development).
-// The page's rules (CSP) matter when this server serves the frontend: its own scripts + the inline theme script,
-// Google Fonts, photos from anywhere over https (shop pictures in the wish form), blob: for a picked file.
+// Photos may be loaded cross-origin. CSP for the served frontend: its scripts + the inline theme script, Google Fonts,
+// https photos from anywhere (shop pictures in the wish form), blob: for a picked file.
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
   contentSecurityPolicy: {
@@ -27,19 +26,18 @@ app.use(helmet({
       fontSrc: ['\'self\'', 'https://fonts.gstatic.com', 'data:'],
       imgSrc: ['\'self\'', 'data:', 'blob:', 'https:'],
       connectSrc: ['\'self\''],
-      // Only on the real (https) site: on http://localhost it would send the app's own files to https
+      // Only on the https site: on http://localhost it would send the app's own files to https
       upgradeInsecureRequests: isProd ? [] : null,
     },
   },
 }))
 
-// credentials: true lets the browser send the auth cookies cross-origin
 app.use(cors({ origin: env.CLIENT_URL, credentials: true }))
-// Photos come as multipart (itemBody.ts, own limits), so JSON bodies are always small
+// Photos come as multipart (itemBody.ts), so JSON bodies are always small
 app.use(express.json({ limit: '100kb' }))
 app.use(cookieParser())
 
-// Everything of the API lives under /api, so it never clashes with the app's page addresses (/share/abc…)
+// The API lives under /api, so it never clashes with the app's page addresses (/share/abc…)
 const api = express.Router()
 
 api.get('/health', (_req, res) => {
@@ -52,17 +50,13 @@ api.use('/images', imageRoutes)
 api.use('/share', shareRoutes)
 api.use('/reservations', reservationRoutes)
 
-api.use((_req, res) => {
-  res.status(404).json({ code: 'notFound', message: 'Not found' })
-})
+api.use(notFound)
 
 app.use('/api', api)
 
 if (frontend) serveFrontend(app, frontend)
 
-app.use((_req, res) => {
-  res.status(404).json({ code: 'notFound', message: 'Not found' })
-})
+app.use(notFound)
 
 app.use(errorHandler)
 

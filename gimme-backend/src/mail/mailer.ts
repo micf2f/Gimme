@@ -1,7 +1,7 @@
 import nodemailer from 'nodemailer'
 import { env, isProd } from '../config/env.js'
 
-export type MailMessage = {
+type MailMessage = {
   to: string
   subject: string
   text: string
@@ -16,7 +16,7 @@ type Mailer = {
   inlineImages: boolean
 }
 
-/** Dev fallback: prints the email so you can copy links from the server log. */
+/** Development: prints the email, so links can be copied from the server log */
 const consoleMailer: Mailer = {
   inlineImages: true,
   send: async ({ to, subject, text }) => {
@@ -45,7 +45,7 @@ const createSmtpMailer = (host: string): Mailer => {
     auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
   })
 
-  // Check the SMTP settings at startup, so a wrong host/password shows up right away (never blocks startup)
+  // A wrong host or password shows up in the log at startup
   transport.verify()
     .then(() => console.log(`Mail: SMTP ready (${host}:${env.SMTP_PORT}), emails are sent for real`))
     .catch((error: Error) => console.error(`Mail: SMTP connection failed (${host}:${env.SMTP_PORT}): ${error.message}`))
@@ -109,6 +109,17 @@ const createMailer = (): Mailer => {
 
 export const mailer: Mailer = createMailer()
 
-/** Where mail apps can download a wish photo (JPEG); null when this server has no public address */
+/**
+ * Not awaited: the answer stays the same whatever happens (no email probing), failures only go to the log.
+ * Takes a builder, so slow parts (reading the photo) happen after the response too. null = nothing to send.
+ */
+export const sendInBackground = (build: () => Promise<MailMessage | null> | MailMessage | null, what: string) => {
+  Promise.resolve()
+    .then(build)
+    .then(message => message && mailer.send(message))
+    .catch(error => console.error(`Failed to send ${what} email:`, error))
+}
+
+/** Where mail apps download a wish photo (JPEG); null when this server has no public address */
 export const emailPhotoUrl = (imageId: string) =>
-  env.PUBLIC_URL ? `${env.PUBLIC_URL.replace(/\/+$/, '')}/api/images/${encodeURIComponent(imageId)}/email.jpg` : null
+  env.PUBLIC_URL ? `${env.PUBLIC_URL}/api/images/${encodeURIComponent(imageId)}/email.jpg` : null

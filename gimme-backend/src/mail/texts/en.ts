@@ -4,7 +4,6 @@
  * the plain-text version just drops the asterisks). Names inside are plain text: the templates escape them.
  */
 export const en = {
-  locale: 'en-US',
   tagline: 'wishlists made simple',
   hi: (nickname: string) => `Hi ${nickname},`,
   hiGuest: 'Hi!',
@@ -20,7 +19,6 @@ export const en = {
     fromYourList: 'from your wishlist',
     price: 'Price',
     whereToBuy: 'Where to buy it',
-    link: 'Link',
     showInShop: 'Show in shop',
     altLink: 'Alternative link',
     note: 'Note',

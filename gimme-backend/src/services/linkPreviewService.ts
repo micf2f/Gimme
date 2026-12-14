@@ -1,15 +1,12 @@
-import { decodeHtml, readPageMeta, type PageMeta } from './pageMeta.js'
+import { decodeHtml, NO_META, type PageMeta, readPageMeta } from './pageMeta.js'
 import { fetchUrl, isHtml } from './webFetch.js'
 
-/** Web pages: what link previews need is in <head> or near the top, so we never read more than this */
+// What link previews need is in <head> or near the top
 const PAGE_MAX_BYTES = 2 * 1024 * 1024
 
-const nothing: PageMeta = { imageUrl: null, title: null, price: null }
-
 /**
- * What a shop link tells about the wish: photo link, product name, price. Each one may be missing.
- * Never fails on the page's side (blocked bots, captchas, timeouts, private addresses): the form just
- * gets nothing and works as before.
+ * Photo link, product name and price from a shop link, each may be missing. Never fails because of the page
+ * (blocked bots, captchas, timeouts, private addresses): the form just gets nothing.
  */
 export const previewLink = async (url: string): Promise<PageMeta> => {
   try {
@@ -19,15 +16,11 @@ export const previewLink = async (url: string): Promise<PageMeta> => {
       overLimit: 'truncate',
       compressed: true,
     })
-    // A direct image link is its own photo
     if (page.contentType.startsWith('image/')) {
-      return { ...nothing, imageUrl: page.url.toString() }
+      return { ...NO_META, imageUrl: page.url.toString() }
     }
-    if (!isHtml(page.contentType)) {
-      return nothing
-    }
-    return readPageMeta(decodeHtml(page.body, page.contentType), page.url)
+    return isHtml(page.contentType) ? readPageMeta(decodeHtml(page.body, page.contentType), page.url) : NO_META
   } catch {
-    return nothing
+    return NO_META
   }
 }

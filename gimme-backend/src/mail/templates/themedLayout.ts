@@ -1,13 +1,13 @@
+import type { LanguageId } from '../../config/languages.js'
 import { DEFAULT_THEME, type ThemeId } from '../../config/themes.js'
-import type { EmailTexts } from '../texts/index.js'
-import { escapeHtml, responsiveCss } from './layout.js'
+import { escapeHtml } from '../../utils/html.js'
+import { type EmailTexts, toHtml } from '../texts/index.js'
+import { type LayoutInput, plainText, responsiveCss, row, sans } from './layout.js'
 
 /**
- * Guest reservation emails wear the OWNER's wishlist theme (the one the guest saw on the share page),
- * unlike account emails (password reset, "wishlist deleted"), which keep the dark Gimme look (layout.ts).
- * Colours and corner styles mirror the frontend tokens (gimme-frontend/src/index.css): keep them in sync.
- * Email limits: Gmail ignores web fonts (Apple Mail / iOS load them), so every display font has a close
- * fallback; background patterns are left out; SVG icons don't work, so photo-less wishes show a symbol.
+ * Emails about a wish wear the OWNER's wishlist theme, unlike account emails (dark Gimme look, layout.ts).
+ * Colours and corners mirror gimme-frontend/src/index.css: keep them in sync. Gmail ignores web fonts, so
+ * every display font has close fallbacks; no background patterns; no SVG, so photo-less wishes show a symbol.
  */
 
 type EmailTheme = {
@@ -18,24 +18,18 @@ type EmailTheme = {
   text: string
   muted: string
   accent: string
-  /** Text on the accent button */
   onAccent: string
   border: string
-  /** Corners in px (cards / buttons), the theme's one corner style */
   radius: number
   buttonRadius: number
-  /** Display font with email-safe fallbacks; Google Fonts family for clients that load web fonts */
   display: string
   googleFont: string
-  /** Extra style for display text (Matcha's tracked capitals, …) */
   displayStyle?: string
-  /** Scales display-font sizes (thin scripts like Great Vibes read small) */
+  /** Thin scripts like Great Vibes read small */
   displayScale?: number
-  /** Stands in for the theme's icon when a wish has no photo */
+  /** Stands in for a missing photo */
   symbol: string
 }
-
-const body = `'Onest', 'Segoe UI', Helvetica, Arial, sans-serif`
 
 /**
  * A background that mail apps leave alone in dark mode: the colour plus the same colour as a gradient image.
@@ -191,26 +185,27 @@ const emailThemes: Record<ThemeId, EmailTheme> = {
 /** Display-font size in px for this theme */
 const ds = (t: EmailTheme, px: number) => Math.round(px * (t.displayScale ?? 1))
 
-export const emailTheme = (id: ThemeId | null | undefined): EmailTheme => emailThemes[id ?? DEFAULT_THEME] ?? emailThemes[DEFAULT_THEME]
+const emailTheme = (id: ThemeId | null) => emailThemes[id ?? DEFAULT_THEME]
 
 export type WishPart = 'photo' | 'price' | 'url' | 'altUrl' | 'note'
 
-export type WishCardInput = {
+type WishCardInput = {
   title: string
   ownerNickname: string
-  /** Absolute photo URL or null */
   imageUrl: string | null
-  /** Already formatted, e.g. "~850 UAH" */
+  /** Formatted, e.g. "~850 UAH" */
   price: string | null
   url: string | null
-  /** Second link the owner added after the wish was reserved; shown under the main one */
   altUrl?: string | null
   note: string | null
-  /** Parts marked "Updated" (the guest's "wish was updated" email); a removed part says so */
+  /** Parts marked "Updated"; a removed part says so */
   changed?: ReadonlySet<WishPart>
-  /** Replaces "from X’s wishlist" under the name (owner emails say "from your wishlist") */
+  /** Instead of "from X’s wishlist" (owner emails: "from your wishlist") */
   fromLabel?: string
 }
+
+/** The wish as the emails get it: card fields plus the owner's theme and language */
+export type Wish = WishCardInput & { theme: ThemeId | null, language: LanguageId }
 
 const NOTE_MAX = 220
 
@@ -223,24 +218,21 @@ const hostname = (url: string) => {
 }
 
 /** Long notes are cut: the whole note is one click away on the wishlist */
-export const shortNote = (note: string) => note.length > NOTE_MAX ? `${note.slice(0, NOTE_MAX).trimEnd()}…` : note
+const shortNote = (note: string) => note.length > NOTE_MAX ? `${note.slice(0, NOTE_MAX).trimEnd()}…` : note
 
 /** Small accent tag next to a changed part */
 const updatedTag = (t: EmailTheme, label: string, inline = true) =>
-  `<span style="display:inline-block;vertical-align:middle;${inline ? 'margin-left:6px;' : ''}padding:2px 8px;font-family:${body};font-size:11px;font-weight:700;line-height:1.4;letter-spacing:0.03em;text-transform:uppercase;color:${t.onAccent};${bg(t.accent)}border-radius:${Math.min(t.buttonRadius, 8)}px;">${label}</span>`
+  `<span style="display:inline-block;vertical-align:middle;${inline ? 'margin-left:6px;' : ''}padding:2px 8px;font-family:${sans};font-size:11px;font-weight:700;line-height:1.4;letter-spacing:0.03em;text-transform:uppercase;color:${t.onAccent};${bg(t.accent)}border-radius:${Math.min(t.buttonRadius, 8)}px;">${label}</span>`
 
 /** "Price removed" & co.: a part the owner took away, in the changed-wish email */
 const removedLine = (t: EmailTheme, label: string) =>
-  `<div style="font-family:${body};font-size:14px;color:${t.muted};padding-top:8px;text-decoration:line-through;">${escapeHtml(label)}</div>`
+  `<div style="font-family:${sans};font-size:14px;color:${t.muted};padding-top:8px;text-decoration:line-through;">${escapeHtml(label)}</div>`
 
 const linkLine = (t: EmailTheme, label: string, url: string, tag: string) =>
-  `<div style="font-family:${body};font-size:14px;padding-top:6px;"><a href="${escapeHtml(url)}" target="_blank" style="color:${t.accent};text-decoration:underline;font-weight:600;">${escapeHtml(label)}&nbsp;&#8599;</a> <span style="color:${t.muted};">&middot; ${escapeHtml(hostname(url))}</span>${tag}</div>`
+  `<div style="font-family:${sans};font-size:14px;padding-top:6px;"><a href="${escapeHtml(url)}" target="_blank" style="color:${t.accent};text-decoration:underline;font-weight:600;">${escapeHtml(label)}&nbsp;&#8599;</a> <span style="color:${t.muted};">&middot; ${escapeHtml(hostname(url))}</span>${tag}</div>`
 
-/**
- * The wish as a card: photo (or the theme symbol), name, "from …'s wishlist", price, shop links, note.
- * `labels`: the card's words in the email's language.
- */
-export function themedWishCard(t: EmailTheme, labels: EmailTexts['card'], wish: WishCardInput): string {
+/** Photo (or the theme symbol), name, "from …'s wishlist", price, shop links, note */
+function themedWishCard(t: EmailTheme, labels: EmailTexts['card'], wish: WishCardInput): string {
   const title = escapeHtml(wish.title)
   const changed = wish.changed ?? new Set<WishPart>()
   const tag = (part: WishPart) => changed.has(part) ? updatedTag(t, labels.updated) : ''
@@ -254,7 +246,7 @@ export function themedWishCard(t: EmailTheme, labels: EmailTexts['card'], wish: 
 
   const lines: string[] = []
   if (wish.price) {
-    lines.push(`<div style="font-family:${body};font-size:18px;font-weight:700;color:${t.text};padding-top:10px;">${escapeHtml(wish.price)}${tag('price')}</div>`)
+    lines.push(`<div style="font-family:${sans};font-size:18px;font-weight:700;color:${t.text};padding-top:10px;">${escapeHtml(wish.price)}${tag('price')}</div>`)
   } else if (changed.has('price')) {
     lines.push(removedLine(t, labels.priceRemoved))
   }
@@ -268,7 +260,7 @@ export function themedWishCard(t: EmailTheme, labels: EmailTexts['card'], wish: 
   }
   const noteBorder = changed.has('note') ? `border:2px solid ${t.accent};` : ''
   const note = wish.note
-    ? `<tr><td style="padding:14px 0 0;">${changed.has('note') ? `<div style="text-align:left;padding-bottom:6px;">${updatedTag(t, labels.updated, false)}</div>` : ''}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="${bg(t.soft)}border-radius:${Math.min(t.radius, 10)}px;${noteBorder}"><tr><td style="padding:10px 14px;font-family:${body};font-size:14px;line-height:1.5;color:${t.text};text-align:left;white-space:pre-line;">${escapeHtml(shortNote(wish.note))}</td></tr></table></td></tr>`
+    ? `<tr><td style="padding:14px 0 0;">${changed.has('note') ? `<div style="text-align:left;padding-bottom:6px;">${updatedTag(t, labels.updated, false)}</div>` : ''}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="${bg(t.soft)}border-radius:${Math.min(t.radius, 10)}px;${noteBorder}"><tr><td style="padding:10px 14px;font-family:${sans};font-size:14px;line-height:1.5;color:${t.text};text-align:left;white-space:pre-line;">${escapeHtml(shortNote(wish.note))}</td></tr></table></td></tr>`
     : changed.has('note') ? `<tr><td align="center">${removedLine(t, labels.noteRemoved)}</td></tr>` : ''
 
   return `
@@ -281,7 +273,7 @@ export function themedWishCard(t: EmailTheme, labels: EmailTexts['card'], wish: 
         <tr>
           <td align="center" style="padding-top:14px;">
             <div style="font-family:${t.display};font-size:${ds(t, 22)}px;line-height:1.35;color:${t.text};${t.displayStyle ?? ''}">${title}</div>
-            <div style="font-family:${body};font-size:13px;color:${t.muted};padding-top:4px;">${escapeHtml(wish.fromLabel ?? labels.fromList(wish.ownerNickname))}</div>
+            <div style="font-family:${sans};font-size:13px;color:${t.muted};padding-top:4px;">${escapeHtml(wish.fromLabel ?? labels.fromList(wish.ownerNickname))}</div>
             ${lines.join('')}
           </td>
         </tr>
@@ -292,38 +284,13 @@ export function themedWishCard(t: EmailTheme, labels: EmailTexts['card'], wish: 
 </table>`
 }
 
-type ThemedLayoutInput = {
-  theme: EmailTheme
-  /** <html lang> */
-  language: string
-  /** "wishlists made simple" in the email's language */
-  tagline: string
-  subject: string
-  preview: string
-  heading: string
-  intro: string
-  /** Usually a themedWishCard */
-  details?: string
-  button?: { label: string, href: string }
-  /** Small muted line(s) under the button (HTML) */
-  note?: string
-  footer: string
-}
-
 /** Same structure as layout.ts (one column, card, one button), in the wishlist's colours, fonts and corners */
-export function renderThemedEmail({ theme: t, language, tagline, subject, preview, heading, intro, details, button, note, footer }: ThemedLayoutInput): string {
-  const row = (content: string, style: string, className = '') => `
-                <tr>
-                  <td align="center"${className ? ` class="${className}"` : ''} style="${style}">
-                    ${content}
-                  </td>
-                </tr>`
-
+function renderThemedEmail({ theme: t, language, tagline, subject, preview, heading, intro, details, button, note, footer }: LayoutInput & { theme: EmailTheme }): string {
   const buttonHtml = button
     ? `<table role="presentation" class="m-btn-wrap" cellpadding="0" cellspacing="0" border="0">
                       <tr>
                         <td align="center" bgcolor="${t.accent}" style="border-radius:${t.buttonRadius}px;${bg(t.accent)}">
-                          <a href="${escapeHtml(button.href)}" target="_blank" class="m-btn" style="display:inline-block;padding:14px 30px;font-family:${body};font-size:16px;font-weight:700;color:${t.onAccent};text-decoration:none;border-radius:${t.buttonRadius}px;">
+                          <a href="${escapeHtml(button.href)}" target="_blank" class="m-btn" style="display:inline-block;padding:14px 30px;font-family:${sans};font-size:16px;font-weight:700;color:${t.onAccent};text-decoration:none;border-radius:${t.buttonRadius}px;">
                             ${escapeHtml(button.label)}
                           </a>
                         </td>
@@ -336,13 +303,11 @@ export function renderThemedEmail({ theme: t, language, tagline, subject, previe
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- Light only: every theme is drawn in its own fixed colours (dark themes included), so mail apps
-     must not re-colour it in dark mode (Apple Mail / Outlook respect this; Gmail's apps: see bg()) -->
+<!-- Each theme has fixed colours (dark ones too): mail apps must not re-colour it in dark mode (Gmail: see bg()) -->
 <meta name="color-scheme" content="light only">
 <meta name="supported-color-schemes" content="light only">
 <style>:root { color-scheme: light only; supported-color-schemes: light only; }</style>
 <title>${escapeHtml(subject)}</title>
-<!-- Loaded by clients that allow web fonts (Apple Mail, iOS); others (e.g. Gmail) use the fallbacks -->
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;700&family=${t.googleFont}&display=swap" rel="stylesheet">
 ${responsiveCss}
 </head>
@@ -353,7 +318,6 @@ ${responsiveCss}
       <td align="center" class="m-outer" style="padding:32px 16px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;border-radius:${t.radius}px;overflow:hidden;border:1px solid ${t.border};${bg(t.card)}">
 
-          <!-- wordmark in the theme's display font -->
           <tr>
             <td align="center" class="m-head" style="padding:26px 24px 0;">
               <div style="font-family:${t.display};font-size:${ds(t, 30)}px;line-height:1.3;color:${t.accent};${t.displayStyle ?? ''}">Gimme!</div>
@@ -366,13 +330,13 @@ ${responsiveCss}
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${
                 row(heading, `font-family:${t.display};font-size:${ds(t, 26)}px;line-height:1.3;color:${t.text};padding:0 0 10px;${t.displayStyle ?? ''}`, t.displayScale ? 'm-h1-script' : 'm-h1')
               }${
-                row(intro, `font-family:${body};font-size:16px;line-height:1.6;color:${t.text};padding:0 0 24px;`, 'm-intro')
+                row(intro, `font-family:${sans};font-size:16px;line-height:1.6;color:${t.text};padding:0 0 24px;`, 'm-intro')
               }${
                 details ? row(details, 'padding:0 0 26px;') : ''
               }${
                 button ? row(buttonHtml, 'padding:0 0 20px;') : ''
               }${
-                note ? row(note, `font-family:${body};font-size:14px;line-height:1.5;color:${t.muted};padding:0;`) : ''
+                note ? row(note, `font-family:${sans};font-size:14px;line-height:1.5;color:${t.muted};padding:0;`) : ''
               }
               </table>
             </td>
@@ -381,12 +345,12 @@ ${responsiveCss}
 
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
           <tr>
-            <td align="center" style="padding:22px 16px 0;font-family:${body};font-size:13px;line-height:1.6;color:${t.muted};">
+            <td align="center" style="padding:22px 16px 0;font-family:${sans};font-size:13px;line-height:1.6;color:${t.muted};">
               ${footer}
             </td>
           </tr>
           <tr>
-            <td align="center" style="padding:10px 16px 0;font-family:${body};font-size:12px;color:${t.muted};">
+            <td align="center" style="padding:10px 16px 0;font-family:${sans};font-size:12px;color:${t.muted};">
               Gimme &middot; ${escapeHtml(tagline)}
             </td>
           </tr>
@@ -397,4 +361,52 @@ ${responsiveCss}
   </table>
 </body>
 </html>`
+}
+
+/** The wish in plain text (owner emails already say whose list it is) */
+export const wishText = (t: EmailTexts, wish: Wish) => [
+  wish.fromLabel ? wish.title : `${wish.title} (${t.card.fromList(wish.ownerNickname)})`,
+  ...(wish.price ? [`${t.card.price}: ${wish.price}`] : []),
+  ...(wish.url ? [`${t.card.whereToBuy}: ${wish.url}`] : []),
+  ...(wish.altUrl ? [`${t.card.altLink}: ${wish.altUrl}`] : []),
+  ...(wish.note ? [`${t.card.note}: ${shortNote(wish.note)}`] : []),
+]
+
+/**
+ * An email about one wish, in the owner's theme: texts with "\n" / **bold** (see texts/en.ts), the card (`card`
+ * overrides its fields), an optional text `link` under it, and the plain-text `lines`.
+ */
+export const themedEmail = (wish: Wish, t: EmailTexts, email: {
+  subject: string
+  preview: string
+  heading: string
+  intro: string
+  button?: { label: string, href: string }
+  note?: string
+  footer: string
+  lines: string[]
+  card?: Partial<WishCardInput>
+  link?: { label: string, href: string }
+}) => {
+  const theme = emailTheme(wish.theme)
+  const link = email.link
+    ? `<div style="font-family:${sans};font-size:14px;padding-top:14px;"><a href="${escapeHtml(email.link.href)}" target="_blank" style="color:${theme.accent};text-decoration:underline;font-weight:600;">${escapeHtml(email.link.label)}</a></div>`
+    : ''
+  return {
+    subject: email.subject,
+    text: plainText(email.lines, t.tagline),
+    html: renderThemedEmail({
+      theme,
+      language: wish.language,
+      tagline: t.tagline,
+      subject: email.subject,
+      preview: email.preview,
+      heading: toHtml(email.heading),
+      intro: toHtml(email.intro),
+      details: themedWishCard(theme, t.card, { ...wish, ...email.card }) + link,
+      button: email.button,
+      note: email.note && toHtml(email.note, theme.text),
+      footer: toHtml(email.footer),
+    }),
+  }
 }

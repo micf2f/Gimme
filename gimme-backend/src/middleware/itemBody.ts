@@ -5,10 +5,8 @@ import { IMAGE_MAX_BYTES } from '../config/limits.js'
 import { AppError } from '../errors/AppError.js'
 
 /**
- * Item create/edit accepts two body formats:
- * - JSON (`Content-Type: application/json`) when there's no file to upload;
- * - multipart/form-data with a `data` part (the same JSON as a string) and an optional `image` file part.
- * Files stay in memory (max 5 MB) and are checked/converted by sharp in imageService.
+ * Wish create / edit: JSON, or multipart with a `data` part (the same JSON as a string) and an optional `image`
+ * file (in memory, max 5 MB; sharp checks it in imageService).
  */
 const upload = multer({
   storage: multer.memoryStorage(),

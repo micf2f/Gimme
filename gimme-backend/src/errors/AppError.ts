@@ -1,8 +1,7 @@
 /**
- * Expected failure with an HTTP status. Throw it from services;
- * `errorHandler` turns it into `{ code, message, params? }` with that status.
- * `code` is what the frontend translates (its `errors.<code>` texts); `message` is the English text for logs,
- * API users and as a fallback. `params` fill placeholders in the translation, e.g. `{ max: 30 }`.
+ * Expected failure with an HTTP status, turned into `{ code, message, params? }` by errorHandler.
+ * `code` is what the frontend translates (`errors.<code>`), `message` is English for logs and API users,
+ * `params` fill placeholders in the translation, e.g. `{ max: 30 }`.
  */
 export class AppError extends Error {
   constructor(
@@ -15,3 +14,5 @@ export class AppError extends Error {
     this.name = 'AppError'
   }
 }
+
+export const linkExpiredError = () => new AppError(400, 'linkExpired', 'This link has expired or was already used')

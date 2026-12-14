@@ -6,15 +6,11 @@ import { Image } from '../models/image.js'
 import { decodeHtml, readPageMeta } from './pageMeta.js'
 import { fetchUrl, isHtml, linkError } from './webFetch.js'
 
-/** Where a new item photo comes from: an uploaded/pasted file, or a link we download ourselves */
 export type ImageSource = { kind: 'file', buffer: Buffer } | { kind: 'url', url: string }
 
 const OUTPUT_TYPE = 'image/webp'
 
-/**
- * Validates and normalises any photo: auto-rotates (phone EXIF), fits into IMAGE_MAX_SIDE, converts to WebP.
- * Anything sharp can't decode (PDF, HTML, broken file...) is rejected here, whatever its extension or MIME type said.
- */
+/** Rotates by EXIF, fits into IMAGE_MAX_SIDE, converts to WebP. Anything sharp can't decode is rejected. */
 const processImage = async (input: Buffer) => {
   try {
     const { data, info } = await sharp(input, { failOn: 'error' })
@@ -28,16 +24,15 @@ const processImage = async (input: Buffer) => {
   }
 }
 
-// ---------- Downloading a link ----------
+const IMAGE_FETCH = {
+  accept: 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8,*/*;q=0.5',
+  maxBytes: IMAGE_MAX_BYTES,
+  overLimit: 'error',
+} as const
 
-const IMAGE_ACCEPT = 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8,*/*;q=0.5'
-
-/**
- * Downloads the photo behind a link. A shop PAGE link works too: we take the photo the page shows in
- * link previews (og:image & co., see pageMeta.ts) and download that instead.
- */
+/** A shop PAGE link works too: the photo its link previews show is downloaded instead */
 const downloadImage = async (rawUrl: string): Promise<Buffer> => {
-  const result = await fetchUrl(rawUrl, { accept: IMAGE_ACCEPT, maxBytes: IMAGE_MAX_BYTES, overLimit: 'error' })
+  const result = await fetchUrl(rawUrl, IMAGE_FETCH)
   if (!isHtml(result.contentType)) {
     return result.body
   }
@@ -45,22 +40,19 @@ const downloadImage = async (rawUrl: string): Promise<Buffer> => {
   if (!imageUrl) {
     throw linkError('imageLinkIsPage', 'Couldn\'t find a photo on this page. Paste an image link or a screenshot instead')
   }
-  const image = await fetchUrl(imageUrl, { accept: IMAGE_ACCEPT, maxBytes: IMAGE_MAX_BYTES, overLimit: 'error' })
+  const image = await fetchUrl(imageUrl, IMAGE_FETCH)
   if (isHtml(image.contentType)) {
     throw linkError()
   }
   return image.body
 }
 
-// ---------- Storage ----------
-
 export type SavedImage = {
   id: Types.ObjectId
-  /** height / width of the stored photo: lets the frontend reserve the right space before it loads */
+  /** height / width: the frontend reserves the space before the photo loads */
   aspect: number
 }
 
-/** Turns any source into a stored WebP image */
 export const saveImage = async (ownerId: Types.ObjectId | string, source: ImageSource): Promise<SavedImage> => {
   const original = source.kind === 'file' ? source.buffer : await downloadImage(source.url)
   const { data, width, height } = await processImage(original)
@@ -68,17 +60,19 @@ export const saveImage = async (ownerId: Types.ObjectId | string, source: ImageS
   return { id: image._id, aspect: Math.round((height / width) * 1000) / 1000 }
 }
 
+export const imageNotFound = () => new AppError(404, 'imageNotFound', 'Image not found')
+
 export const getImage = async (id: string) => {
   const image = await Image.findById(id).select('contentType data').lean()
   if (!image) {
-    throw new AppError(404, 'imageNotFound', 'Image not found')
+    throw imageNotFound()
   }
   return { contentType: image.contentType, data: Buffer.from(image.data.buffer) }
 }
 
 /**
- * A copy of a stored photo for emails: JPEG (Outlook can't show WebP), 440px wide = sharp at the card's
- * 220px on retina screens. null if the image is gone or unreadable: the email then shows the theme symbol.
+ * The photo for emails: JPEG (Outlook can't show WebP), 440px wide = sharp at the card's 220px on retina.
+ * null if it's gone or unreadable: the email shows the theme symbol.
  */
 export const getEmailPhoto = async (id: Types.ObjectId | string | null | undefined): Promise<Buffer | null> => {
   if (!id) return null

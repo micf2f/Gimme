@@ -1,32 +1,17 @@
 import type { Types } from 'mongoose'
 import { Wishlist } from '../models/wishlist.js'
 
-export type WishlistDto = { id: string, title: string, shareSlug: string }
+export const createDefaultWishlist = (ownerId: Types.ObjectId | string) => Wishlist.create({ ownerId })
 
-const toDto = (wishlist: { _id: Types.ObjectId, title: string, shareSlug: string }): WishlistDto => ({
-  id: wishlist._id.toString(),
-  title: wishlist.title,
-  shareSlug: wishlist.shareSlug,
-})
+/** One list per user for now (the oldest); created on the fly if missing, so an account always has one */
+export const getMyWishlistDoc = async (ownerId: string) =>
+  await Wishlist.findOne({ ownerId }).sort({ createdAt: 1 }) ?? await createDefaultWishlist(ownerId)
 
-export const createDefaultWishlist = async (ownerId: Types.ObjectId | string) => {
-  return Wishlist.create({ ownerId })
+export const getMyWishlist = async (ownerId: string) => {
+  const { _id, title, shareSlug } = await getMyWishlistDoc(ownerId)
+  return { id: _id.toString(), title, shareSlug }
 }
 
-/**
- * The user's wishlist document (one per user for now: the oldest one).
- * Created on the fly if missing, so an account can never end up without a list.
- */
-export const getMyWishlistDoc = async (ownerId: string) => {
-  return await Wishlist.findOne({ ownerId }).sort({ createdAt: 1 })
-    ?? await createDefaultWishlist(ownerId)
-}
-
-export const getMyWishlist = async (ownerId: string): Promise<WishlistDto> => {
-  return toDto(await getMyWishlistDoc(ownerId))
-}
-
-/** Account deletion. Items and images are deleted before this (see userService.deleteAccount). */
 export const deleteWishlistsByOwner = async (ownerId: Types.ObjectId | string) => {
   await Wishlist.deleteMany({ ownerId })
 }

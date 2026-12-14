@@ -60,7 +60,6 @@ Validated on startup. The server exits with a list of problems if any are missin
 | `CLIENT_URL` | yes | The app's address, used to build links in emails (`http://localhost:5173` locally, the site's address in production). Also the only other origin CORS allows. |
 | `FRONTEND_DIST` | no | Built frontend to serve from this server (one service), relative to `gimme-backend`: `../gimme-frontend/dist`. Not set → API only. The server won't start if the folder has no `index.html`. |
 | `JWT_ACCESS_SECRET` | yes | ≥ 32 chars |
-| `JWT_REFRESH_SECRET` | yes | ≥ 32 chars |
 | `NODE_ENV` | no (`development`) | `production` makes cookies `Secure` (HTTPS only) |
 | `MAIL_FROM` | no | Sender address, e.g. `no-reply@gimme.app` (a name in it is ignored). With Gmail use the account's own address or a verified alias; left as the placeholder, `SMTP_USER` is used |
 | `MAIL_FROM_NAME` | no | Sender name shown in inboxes, default `Gimme` |

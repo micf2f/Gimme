@@ -5,7 +5,6 @@ import type { EmailTexts } from './en.js'
  * the owner's nickname before a past-tense verb («Аня удалил(а)…»), because we don't know anyone's gender.
  */
 export const ru: EmailTexts = {
-  locale: 'ru-RU',
   tagline: 'списки желаний без хлопот',
   hi: (nickname: string) => `Привет, ${nickname}!`,
   hiGuest: 'Привет!',
@@ -21,7 +20,6 @@ export const ru: EmailTexts = {
     fromYourList: 'из вашего списка желаний',
     price: 'Цена',
     whereToBuy: 'Где купить',
-    link: 'Ссылка',
     showInShop: 'Открыть в магазине',
     altLink: 'Другая ссылка',
     note: 'Заметка',

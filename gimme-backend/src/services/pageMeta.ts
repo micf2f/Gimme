@@ -1,11 +1,12 @@
 import { CURRENCIES, ITEM_TITLE_MAX, PRICE_AMOUNT_MAX, URL_MAX } from '../config/limits.js'
+import { currencyDigits } from '../utils/price.js'
 
 /**
  * Reads what a shop page tells link previews (Telegram, Viber...): photo, product name, price.
  * A few regexes instead of a full HTML parser: we only need <meta>, <link>, <title> and JSON-LD blocks.
  */
 
-export type PagePrice = { amount: number, currency: string }
+type PagePrice = { amount: number, currency: string }
 
 export type PageMeta = {
   imageUrl: string | null
@@ -13,7 +14,7 @@ export type PageMeta = {
   price: PagePrice | null
 }
 
-// ---------- Text helpers ----------
+export const NO_META: PageMeta = { imageUrl: null, title: null, price: null }
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: '&',
@@ -59,8 +60,6 @@ const attributesOf = (tag: string) => {
   return attributes
 }
 
-// ---------- Charset ----------
-
 /** Pages are usually UTF-8, but some old shops still send windows-1251 */
 export const decodeHtml = (body: Buffer, contentType: string): string => {
   const fromHeader = /charset=["']?([\w-]+)/i.exec(contentType)?.[1]
@@ -73,8 +72,6 @@ export const decodeHtml = (body: Buffer, contentType: string): string => {
     return new TextDecoder('utf-8').decode(body)
   }
 }
-
-// ---------- JSON-LD (schema.org Product) ----------
 
 type Json = unknown
 type JsonObject = Record<string, Json>
@@ -163,8 +160,6 @@ const productOffer = (product: JsonObject): { price: Json, currency: Json } | nu
   return null
 }
 
-// ---------- Field clean-up ----------
-
 /** "1 299,00" / "1,299.00" / "1299" → 1299 (as a number of major units) */
 const parseAmount = (raw: Json): number | null => {
   if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null
@@ -186,9 +181,6 @@ const parseAmount = (raw: Json): number | null => {
   const amount = Number(text)
   return Number.isFinite(amount) ? amount : null
 }
-
-const currencyDigits = (currency: string) =>
-  new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
 
 /** Only a price the wish form would accept: known currency, more than 0, under the limit */
 const toPrice = (rawAmount: Json, rawCurrency: Json): PagePrice | null => {
@@ -273,8 +265,6 @@ const cleanTitle = (raw: string | null | undefined, siteName: string | null, pag
   return fitTitle(title)
 }
 
-// ---------- Reading a page ----------
-
 export const readPageMeta = (html: string, pageUrl: URL): PageMeta => {
   // <meta property|name|itemprop="..." content="...">: first value wins
   const meta = new Map<string, string>()
@@ -309,7 +299,7 @@ export const readPageMeta = (html: string, pageUrl: URL): PageMeta => {
     imageSrcLink,
   ].map(candidate => toWebUrl(candidate, pageUrl)).find(url => url && !looksLikeLogo(url)) ?? null
 
-  // The linked version's name, then the product's own (cleanest: no shop name glued on) (no shop name glued on), then the preview title, then <title>
+  // The linked version's name, then the product's own (no shop name glued on), then the preview title, then <title>
   const title = [
     variant && typeof variant.name === 'string' ? variant.name : null,
     product && typeof product.name === 'string' ? product.name : null,
@@ -326,10 +316,6 @@ export const readPageMeta = (html: string, pageUrl: URL): PageMeta => {
     ?? (offer ? toPrice(offer.price, offer.currency) : null)
     ?? toPrice(meta.get('price'), meta.get('pricecurrency'))
 
-  // No product name, no price and nothing marked as a product: a home, error or bot-check page.
-  // Its picture is the shop's logo, not the wish.
-  if (!title && !price && !product) {
-    return { imageUrl: null, title: null, price: null }
-  }
-  return { imageUrl, title, price }
+  // No product name, price or Product: a home, error or bot-check page, whose picture is the shop's logo
+  return !title && !price && !product ? NO_META : { imageUrl, title, price }
 }

@@ -8,6 +8,7 @@ import satori, { type Font } from 'satori'
 import sharp from 'sharp'
 import type { LanguageId } from '../config/languages.js'
 import type { ThemeId } from '../config/themes.js'
+import { escapeHtml } from '../utils/html.js'
 import { logo, themeArt } from './themeArt.generated.js'
 
 /**
@@ -167,8 +168,6 @@ const svgBase64 = (svg: string) => `data:image/svg+xml;base64,${Buffer.from(svg)
 // "data:image/svg+xml,%3Csvg…" (as in index.css) → base64, which every renderer reads
 const toBase64 = (dataUrl: string) => svgBase64(decodeURIComponent(dataUrl.slice(dataUrl.indexOf(',') + 1)))
 
-const xmlAttr = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
-
 /** The page behind the card: colour, the theme's tiled pattern, gradients like .app-bg */
 const backgroundSvg = (theme: ThemeId) => {
   const { tokens, pattern } = themeArt[theme]
@@ -181,7 +180,7 @@ const backgroundSvg = (theme: ThemeId) => {
   }
   if (pattern) {
     defs.push(`<pattern id="tile" width="${pattern.width}" height="${pattern.height}" patternUnits="userSpaceOnUse">`
-      + `<image href="${xmlAttr(toBase64(pattern.url))}" width="${pattern.width}" height="${pattern.height}"/></pattern>`)
+      + `<image href="${escapeHtml(toBase64(pattern.url))}" width="${pattern.width}" height="${pattern.height}"/></pattern>`)
     layers.push(`<rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#tile)"/>`)
   }
   // index.css: [data-theme='burgundy'] .app-bg radial-gradient(120% 70% at 50% -10%, rgb(122 22 52 / .55), transparent 65%)

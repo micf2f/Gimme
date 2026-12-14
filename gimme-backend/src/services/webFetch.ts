@@ -7,9 +7,8 @@ import zlib from 'node:zlib'
 import { IMAGE_FETCH_MAX_REDIRECTS, IMAGE_FETCH_TIMEOUT_MS } from '../config/limits.js'
 import { AppError } from '../errors/AppError.js'
 
-// ---------- Downloading a link typed by a user (SSRF-safe) ----------
-// The server fetches URLs typed by users, so it must never be tricked into calling itself or the internal network
-// (localhost, 10.x, cloud metadata 169.254.169.254, ...). Every resolved IP is checked, including after redirects.
+// The server fetches links typed by users, so it must never be tricked into calling itself or the internal network
+// (localhost, 10.x, cloud metadata 169.254.169.254…). Every resolved IP is checked, after redirects too.
 
 const blockedRanges = new net.BlockList()
 for (const [address, prefix] of [
@@ -72,7 +71,7 @@ const safeLookup = ((hostname: string, options: dns.LookupOptions, callback: (..
   })
 }) as unknown as typeof dns.lookup
 
-export type FetchOptions = {
+type FetchOptions = {
   /** The Accept header */
   accept: string
   /** Most bytes we read (after unpacking) */
@@ -84,13 +83,6 @@ export type FetchOptions = {
   overLimit: 'error' | 'truncate'
   /** Ask for gzip / br / deflate and unpack it (web pages; images are already compressed) */
   compressed?: boolean
-}
-
-export type Fetched = {
-  contentType: string
-  body: Buffer
-  /** Where we ended up after redirects (relative links on a page are resolved against it) */
-  url: URL
 }
 
 type Response = { status: number, location?: string, contentType: string, body?: Buffer }
@@ -174,23 +166,21 @@ const requestOnce = (url: URL, options: FetchOptions, signal: AbortSignal): Prom
       received += chunk.length
       chunks.push(chunk)
     })
+    const fail = (error: Error) => {
+      if (done) return
+      done = true
+      reject(error)
+    }
     stream.on('end', finish)
-    stream.on('error', (error) => {
-      if (done) return
-      done = true
-      reject(error)
-    })
-    response.on('error', (error) => {
-      if (done) return
-      done = true
-      reject(error)
-    })
+    stream.on('error', fail)
+    response.on('error', fail)
   })
   request.on('error', reject)
 })
 
 /** Downloads a user's link: http(s) only, private addresses refused, ≤ 3 redirects, 10 s in total */
-export const fetchUrl = async (rawUrl: string | URL, options: FetchOptions): Promise<Fetched> => {
+/** `url` = where the redirects ended (a page's relative links are resolved against it) */
+export const fetchUrl = async (rawUrl: string | URL, options: FetchOptions): Promise<{ contentType: string, body: Buffer, url: URL }> => {
   const signal = AbortSignal.timeout(IMAGE_FETCH_TIMEOUT_MS)
   let url = new URL(rawUrl)
 

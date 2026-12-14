@@ -1,30 +1,24 @@
 import type { Request, Response } from 'express'
+import { currentUserId } from '../middleware/requireUser.js'
 import * as itemService from '../services/itemService.js'
 import { previewLink } from '../services/linkPreviewService.js'
-import type { LinkPreviewInput } from '../validation/itemSchemas.js'
 
-// requireUser runs before every handler here
-const currentUserId = (req: Request) => req.user!.id
 const itemId = (req: Request) => String(req.params.itemId)
 
 export const listItems = async (req: Request, res: Response) => {
-  const result = await itemService.listMyItems(currentUserId(req))
-  res.status(200).json({ data: result })
+  res.json({ data: await itemService.listMyItems(currentUserId(req)) })
 }
 
 export const createItem = async (req: Request, res: Response) => {
-  const item = await itemService.createItem(currentUserId(req), req.body, req.file?.buffer)
-  res.status(201).json({ data: item })
+  res.status(201).json({ data: await itemService.createItem(currentUserId(req), req.body, req.file?.buffer) })
 }
 
 export const updateItem = async (req: Request, res: Response) => {
-  const item = await itemService.updateItem(currentUserId(req), itemId(req), req.body, req.file?.buffer)
-  res.status(200).json({ data: item })
+  res.json({ data: await itemService.updateItem(currentUserId(req), itemId(req), req.body, req.file?.buffer) })
 }
 
 export const reorderItems = async (req: Request, res: Response) => {
-  const result = await itemService.reorderItems(currentUserId(req), req.body)
-  res.status(200).json({ data: result })
+  res.json({ data: await itemService.reorderItems(currentUserId(req), req.body) })
 }
 
 export const deleteItem = async (req: Request, res: Response) => {
@@ -33,7 +27,5 @@ export const deleteItem = async (req: Request, res: Response) => {
 }
 
 export const linkPreview = async (req: Request, res: Response) => {
-  const { url } = req.body as LinkPreviewInput
-  const result = await previewLink(url)
-  res.status(200).json({ data: result })
+  res.json({ data: await previewLink(req.body.url) })
 }

@@ -1,16 +1,11 @@
-/**
- * Shared look of every Gimme email (the password reset email was the original; all others reuse it):
- * brand look of the favicon (charcoal tile, cream gift box, gold ribbon), dark by design.
- * Gmail's apps recolour LIGHT emails in dark mode (often badly) but leave dark ones alone, so a dark email
- * looks the same in Gmail's light and dark themes. A gold button stays readable in both.
- * Email HTML rules: table layout, inline styles only, web-safe font fallbacks, no external images
- * (the gift icon is built from coloured table cells so it shows in every client, including Gmail),
- * a "bulletproof" table button, and a plain-text version for clients that don't show HTML.
- * Fonts: Onest + Yeseva One like the app; both cover Cyrillic (nicknames and wish names often are).
- */
+import { escapeHtml } from '../../utils/html.js'
 
-export const escapeHtml = (value: string) =>
-  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+/**
+ * The dark Gimme look of account emails, after the favicon (charcoal tile, cream gift box, gold ribbon).
+ * Gmail's apps recolour LIGHT emails in dark mode but leave dark ones alone, so it looks the same in both.
+ * Email HTML: tables, inline styles, web-safe font fallbacks, no external images (the gift icon is table
+ * cells), a table button, and always a plain-text version.
+ */
 
 /** Favicon palette */
 export const c = {
@@ -57,34 +52,21 @@ const giftIcon = `
   </tr>
 </table>`
 
-type LayoutInput = {
-  /** <html lang> */
+/** Plain text: subject, preview. HTML: heading, intro, details (between intro and button), note, footer */
+export type LayoutInput = {
   language: string
-  /** "wishlists made simple" in the email's language */
   tagline: string
-  /** Plain text, also the <title> */
   subject: string
-  /** Preview text shown next to the subject in the inbox (plain text) */
   preview: string
-  /** Big serif line at the top of the card (HTML) */
   heading: string
-  /** Paragraph(s) under the heading (HTML) */
   intro: string
-  /** Optional block between the intro and the button, e.g. a list of wish names (HTML) */
   details?: string
-  /** The one gold button */
   button?: { label: string, href: string }
-  /** Small muted line under the button (HTML) */
   note?: string
-  /** Under the card (HTML) */
   footer: string
 }
 
-/**
- * Phone layout for both email looks. Inline styles are the desktop/tablet design (max 520px wide);
- * below 480px these classes tighten padding and shrink headings. Clients without <style> support
- * simply keep the inline (still fluid) layout.
- */
+/** Phones (both looks): below 480px these classes tighten padding and shrink headings */
 export const responsiveCss = `<style>
   @media only screen and (max-width: 480px) {
     .m-outer { padding: 16px 10px !important; }
@@ -99,14 +81,14 @@ export const responsiveCss = `<style>
   }
 </style>`
 
-export function renderEmail({ language, tagline, subject, preview, heading, intro, details, button, note, footer }: LayoutInput): string {
-  const row = (content: string, style: string, className = '') => `
+export const row = (content: string, style: string, className = '') => `
                 <tr>
                   <td align="center"${className ? ` class="${className}"` : ''} style="${style}">
                     ${content}
                   </td>
                 </tr>`
 
+export function renderEmail({ language, tagline, subject, preview, heading, intro, details, button, note, footer }: LayoutInput): string {
   const buttonHtml = button
     ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0">
                       <tr>
@@ -127,19 +109,17 @@ export function renderEmail({ language, tagline, subject, preview, heading, intr
 <meta name="color-scheme" content="light dark">
 <meta name="supported-color-schemes" content="light dark">
 <title>${escapeHtml(subject)}</title>
-<!-- Loaded by clients that allow web fonts (Apple Mail, iOS); others (e.g. Gmail) use the fallbacks -->
+<!-- Apple Mail / iOS load web fonts; Gmail uses the fallbacks -->
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;700&family=Yeseva+One&display=swap" rel="stylesheet">
 ${responsiveCss}
 </head>
 <body style="margin:0;padding:0;background:${c.page};">
-  <!-- preview text shown next to the subject in the inbox -->
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preview)}</div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${c.page};">
     <tr>
       <td align="center" class="m-outer" style="padding:32px 16px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;border-radius:18px;overflow:hidden;border:1px solid ${c.line};box-shadow:0 14px 34px -18px rgba(28,27,25,0.45);">
 
-          <!-- dark header with the gift icon -->
           <tr>
             <td align="center" class="m-head" style="background:${c.header};padding:28px 24px 24px;border-bottom:1px solid ${c.line};">
               ${giftIcon}
@@ -148,7 +128,6 @@ ${responsiveCss}
             </td>
           </tr>
 
-          <!-- body -->
           <tr>
             <td class="m-body" style="background:${c.card};padding:36px 32px 32px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${
@@ -167,7 +146,6 @@ ${responsiveCss}
           </tr>
         </table>
 
-        <!-- footer -->
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
           <tr>
             <td align="center" style="padding:24px 16px 0;font-family:${sans};font-size:13px;line-height:1.6;color:${c.muted};">
@@ -188,5 +166,5 @@ ${responsiveCss}
 </html>`
 }
 
-/** Plain-text version: lines joined, with the sign-off every email ends with */
+/** Plain-text version, with the sign-off every email ends with */
 export const plainText = (lines: string[], tagline: string) => [...lines, '', `— Gimme, ${tagline}`].join('\n')
