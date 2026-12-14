@@ -7,6 +7,6 @@
     "start": "npm start --prefix gimme-backend"
   },
   "engines": {
-    "node": ">=22"
+    "node": "22.x"
   }
 }

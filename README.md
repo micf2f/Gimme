@@ -18,7 +18,7 @@ It runs as **one service**: the API lives under `/api` and every other address g
 
 ## Running locally
 
-Requires Node.js 22+ and a MongoDB database (local or [MongoDB Atlas](https://www.mongodb.com/atlas)).
+Requires Node.js 22 and a MongoDB database (local or [MongoDB Atlas](https://www.mongodb.com/atlas)).
 
 ```bash
 cd gimme-backend
@@ -64,7 +64,7 @@ Render → **New → Web Service** → connect the GitHub repository:
 |---|---|
 | Branch | `main` |
 | Root Directory | *(empty: the repository root)* |
-| Runtime | Node (the version comes from `engines` in the root `package.json`: 22+) |
+| Runtime | Node (the version comes from `engines` in the root `package.json`: Node 22) |
 | Build Command | `npm run build` |
 | Start Command | `npm start` |
 | Instance Type | Free (or a paid instance, which doesn't sleep) |

@@ -20,7 +20,7 @@ The frontend lives in [`../gimme-frontend`](../gimme-frontend). Deploying: see t
 
 ## Getting started
 
-Requires Node.js 22+ and a MongoDB instance (local or Atlas).
+Requires Node.js 22 and a MongoDB instance (local or Atlas).
 
 ```bash
 npm install
