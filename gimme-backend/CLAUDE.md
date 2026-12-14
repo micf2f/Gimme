@@ -36,14 +36,15 @@ Validated with zod in `src/config/env.ts` (server exits on missing/invalid value
 
 TypeScript, Express 5 + Mongoose, ES modules (`module: NodeNext` — relative imports must use the `.js` extension even in `.ts` files).
 
-- `src/server.ts` — entry point: connects to MongoDB, then listens.
-- `src/app.ts` — builds the app (CORS with credentials, JSON, cookie-parser, routers, 404, `errorHandler` last). Kept separate so it can be imported without listening.
+- `src/server.ts` — entry point: connects to MongoDB, runs migrations, then listens. On SIGTERM / SIGINT (Render, Docker, `tsx watch` restarts, Ctrl+C) it stops taking connections, lets running requests finish, closes the DB and exits; forced exit after 10 s.
+- `src/app.ts` — builds the app (helmet with `crossOriginResourcePolicy: cross-origin` so `/images` load on the frontend's origin; CORS with credentials; `express.json` limited to 100 KB; cookie-parser; routers; 404; `errorHandler` last). Kept separate so it can be imported without listening.
+- Dependencies: `overrides.mongodb` in package.json keeps ONE driver copy (Mongoose allows only `~7.9`, migrate-mongo's types would pull a newer one and the `MongoClient` types then clash). Move it together with Mongoose.
 
 Requests go `routes/` → `controllers/` → `services/` → `models/`. Request bodies are validated in routes with `validateBody(schema)` (`src/middleware/validate.ts`, schemas in `src/validation/`).
 
 ### Errors
 - Services throw `new AppError(status, code, message, params?)` (`src/errors/AppError.ts`): `code` is a stable id the frontend translates (`errors.<code>` in `gimme-frontend/src/lang/*.json`, add it to all three), `message` is English for logs/fallback, `params` fill numbers into the text. Zod messages are codes too (field → codes). Controllers don't catch — Express 5 forwards async errors to `src/middleware/errorHandler.ts`.
-- `errorHandler` maps: `AppError` → its status; `ZodError` → 400 with `errors` (field → messages); Mongo duplicate key → 409; `CastError` → 404; else 500.
+- `errorHandler` maps: `AppError` → its status; `express.json` errors (`entity.too.large` → 413, `entity.parse.failed` → 400) → `validationFailed`; `ZodError` → 400 with `errors` (field → messages); Mongo duplicate key → 409; `CastError` → 404; else 500.
 - Responses: `{ data: ... }` on success, `{ code, message, params?, errors? }` on error.
 
 ### Auth

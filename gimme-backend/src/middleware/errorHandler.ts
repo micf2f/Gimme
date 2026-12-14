@@ -31,6 +31,12 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return
   }
 
+  // express.json(): a body over the limit (413) or broken JSON (400). The app never sends either.
+  if (err?.type === 'entity.too.large' || err?.type === 'entity.parse.failed') {
+    res.status(err.type === 'entity.too.large' ? 413 : 400).json({ code: 'validationFailed', message: 'Invalid request body' })
+    return
+  }
+
   if (err instanceof mongoose.Error.CastError) {
     res.status(404).json({ code: 'notFound', message: 'Not found' })
     return

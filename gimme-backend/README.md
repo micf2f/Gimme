@@ -107,8 +107,8 @@ Emails are always sent under the name `MAIL_FROM_NAME` ("Gimme"). A failed email
 
 ```
 src/
-  server.ts            entry: connect DB, start listening
-  app.ts               express app: CORS, JSON, cookies, routes, 404, error handler
+  server.ts            entry: connect DB, run migrations, start listening; clean shutdown on SIGTERM / SIGINT
+  app.ts               express app: helmet, CORS, JSON (100 KB), cookies, routes, 404, error handler
   config/              env.ts (validated env), db.ts, limits.ts (30 items, lengths, image sizes), themes.ts (theme ids)
   routes/              URL → middleware → controller
   controllers/         HTTP in/out only (status codes, cookies)
@@ -677,6 +677,7 @@ Public (guests will see photos too). Returns `image/webp` with `Cache-Control: i
 
 | Status | When |
 |---|---|
+| 400 / 413 | Broken JSON, or a JSON body over **100 KB** (photos go as multipart, see [Sending a photo](#sending-a-photo)): `validationFailed` |
 | 404 | Unknown route: `{ "message": "Not found" }` |
 | 409 | Duplicate value from a race (e.g. two simultaneous sign-ups with one email): `"email is already taken"` |
 | 500 | `{ "message": "Internal server error" }`. Details are only in the server log. |
