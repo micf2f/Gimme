@@ -59,6 +59,50 @@ Validated on startup. The server exits with a list of problems if any are missin
 | `BREVO_API_KEY` | no | Send through [Brevo](https://www.brevo.com)'s HTTPS API instead of SMTP (wins over `SMTP_HOST`). Use it where SMTP ports are blocked, e.g. **Render's free plan**. Restricted key with transactional email access is enough; `MAIL_FROM` must be a sender verified in Brevo. |
 | `PUBLIC_API_URL` | no | Public address of this backend. Brevo can't put a photo inside the email, so wish emails sent through it load the photo from `${PUBLIC_API_URL}/images/:id/email.jpg`. Not set → the theme symbol is shown instead. |
 
+### Sending emails
+
+The server picks one way to send, on startup, and says which in its log:
+
+| Settings | Sends through | Log line | Use it for |
+|---|---|---|---|
+| `BREVO_API_KEY` set | Brevo's HTTPS API (port 443) | `Mail: sending through the Brevo API…` | Hosting that blocks SMTP (Render's free plan) |
+| else `SMTP_HOST` set | SMTP (e.g. Gmail) | `Mail: SMTP ready (…)` | Local development, paid hosting |
+| neither | nothing: emails are printed to the console | `Mail: neither BREVO_API_KEY nor SMTP_HOST is set…` | Development and tests without real emails |
+
+Emails are always sent under the name `MAIL_FROM_NAME` ("Gimme"). A failed email never breaks a request: it is logged as `Failed to send … email`.
+
+**Gmail (SMTP)**
+1. Turn on 2-step verification in the Google account, then create an **App Password** (Google Account → Security → App passwords).
+2. `.env`:
+   ```
+   MAIL_FROM=you@gmail.com
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=465
+   SMTP_USER=you@gmail.com
+   SMTP_PASS=the 16-letter app password
+   ```
+3. Limit: about **500 recipients a day**; over it Gmail stops sending for up to 24 h.
+
+> **Render's free plan blocks SMTP** (ports 25, 465, 587) since September 2025, so Gmail can't be used there: use Brevo, or a paid instance (465 / 587 allowed).
+
+**Brevo (HTTPS API)**: free plan, **300 emails a day**, no domain needed.
+1. Sign up at brevo.com and pick the **Free** plan.
+2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: name `Gimme`, your email; confirm it from that inbox. The "freemail domain is not recommended / DKIM / DMARC" warning can't be fixed without your own domain: ignore it.
+3. **SMTP & API → API Keys → Generate**: choose **Restricted**, turn on **Transactional email** only. Copy the key (shown once).
+4. `.env` (the `SMTP_*` lines can stay, they're ignored while the key is set):
+   ```
+   MAIL_FROM=you@gmail.com            # the sender verified in step 2
+   BREVO_API_KEY=xkeysib-…
+   PUBLIC_API_URL=https://your-app.onrender.com   # production only
+   ```
+5. What guests see: Brevo replaces a Gmail sender with its own address, e.g. `Gimme <you@12345678.brevosend.com>`. This is expected; such emails pass the inbox checks and land in the inbox.
+6. Photos: Brevo can't attach a photo inside the email, so wish emails load it from `PUBLIC_API_URL/images/:id/email.jpg`. Without `PUBLIC_API_URL` (e.g. locally), they show the theme symbol. The "wish was removed" email always shows the symbol, because the photo is deleted with the wish.
+7. To go back to SMTP, empty `BREVO_API_KEY=` and restart.
+
+**Own domain later (Resend or Brevo)**: with a domain, add it in the provider, create the DNS records it shows (DKIM, SPF, DMARC), wait for "Verified", then send from `no-reply@yourdomain`. The sender is no longer rewritten and delivery is the most reliable. Resend works over SMTP (`SMTP_HOST=smtp.resend.com`, `SMTP_PORT=465`, `SMTP_USER=resend`, `SMTP_PASS=` API key), so on Render's free plan it would need its HTTPS API added the same way as Brevo; with Brevo only `MAIL_FROM` changes.
+
+`.env` changes need a server restart (`tsx watch` doesn't reload them).
+
 ## Project structure
 
 ```
@@ -622,6 +666,8 @@ Same body as cancel. Changes nothing: lets the cancel page show the wish, in its
 ### `GET /images/:id`
 
 Public (guests will see photos too). Returns `image/webp` with `Cache-Control: immutable`, because a changed photo always gets a **new** id/path. `404` if it was deleted.
+
+`GET /images/:id/email.jpg`: the same photo as a JPEG at most 440 px wide (white background), for emails sent through Brevo (see [Sending emails](#sending-emails)). Same caching, `404` for an unknown or deleted id.
 
 ### `GET /health`
 
