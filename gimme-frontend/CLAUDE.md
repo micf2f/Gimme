@@ -13,7 +13,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run build` — type-check (`tsc -b`) + production build
 - `npm run lint` / `npm run lint:fix` — ESLint with the style in `CODE_STYLE.md` (single quotes, no semicolons, 2-space indent, trailing commas). Run `lint:fix` after editing.
 
-Backend lives in `../gimme-backend` (see its README for the API). `VITE_API_URL` (default `http://localhost:3000`, see `.env.example`).
+Backend lives in `../gimme-backend` (see its README for the API). The app calls its API at `/api` on its own address (`API_URL` in `src/api/client.ts`; `VITE_API_URL` only for an API on another site): in production the backend serves the built app too (one service), in development `vite.config.ts` forwards `/api` (dev server and `vite preview`) to `API_PROXY_TARGET` (default `http://localhost:3000`). `imagePath` from the API is relative to it (`API_URL + imagePath`).
 
 ## Architecture
 

@@ -8,17 +8,16 @@ React 19 + TypeScript + Vite + Tailwind CSS 4 + React Router 8, React Hook Form 
 
 ```bash
 npm install
-cp .env.example .env    # optional: VITE_API_URL, defaults to http://localhost:3000
 npm run dev             # http://localhost:5173
 ```
 
-The backend must be running too (`npm run dev` in `../gimme-backend`), and its `CLIENT_URL` must be this frontend's origin. Frontend and API have to be on the same site (e.g. `localhost:5173` + `localhost:3000`) because the session lives in `SameSite=Lax` cookies.
+The backend must be running too (`npm run dev` in `../gimme-backend`, its `CLIENT_URL` = `http://localhost:5173`). The app calls its API at `/api` on its own address, and the dev server forwards `/api` to the backend (`vite.config.ts`; `API_PROXY_TARGET` if it isn't on `http://localhost:3000`). In production the backend serves the built app itself, so it's one address there too (see the backend README).
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | Dev server with hot reload |
 | `npm run build` | Type-check + production build into `dist/` |
-| `npm run preview` | Serve the production build locally |
+| `npm run preview` | Serve the production build locally (forwards `/api` like the dev server) |
 | `npm run lint` / `npm run lint:fix` | ESLint (style rules in `CODE_STYLE.md`) |
 
 ## What's built

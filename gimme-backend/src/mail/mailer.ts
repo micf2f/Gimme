@@ -72,8 +72,8 @@ const createBrevoMailer = (apiKey: string): Mailer => {
   if (senderAddress() === PLACEHOLDER_FROM) {
     console.error('Mail: set MAIL_FROM to the sender address verified in Brevo, emails will be refused')
   }
-  if (!env.PUBLIC_API_URL) {
-    console.warn('Mail: PUBLIC_API_URL is not set, wish emails show the theme symbol instead of the photo')
+  if (!env.PUBLIC_URL) {
+    console.warn('Mail: PUBLIC_URL is not set, wish emails show the theme symbol instead of the photo')
   }
   console.log('Mail: sending through the Brevo API, emails are sent for real')
 
@@ -111,4 +111,4 @@ export const mailer: Mailer = createMailer()
 
 /** Where mail apps can download a wish photo (JPEG); null when this server has no public address */
 export const emailPhotoUrl = (imageId: string) =>
-  env.PUBLIC_API_URL ? `${env.PUBLIC_API_URL.replace(/\/+$/, '')}/images/${encodeURIComponent(imageId)}/email.jpg` : null
+  env.PUBLIC_URL ? `${env.PUBLIC_URL.replace(/\/+$/, '')}/api/images/${encodeURIComponent(imageId)}/email.jpg` : null

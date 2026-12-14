@@ -1,0 +1,12 @@
+{
+  "name": "gimme",
+  "private": true,
+  "description": "One service: the backend serves the API (/api) and the built frontend. See gimme-backend/README.md.",
+  "scripts": {
+    "build": "npm ci --include=dev --prefix gimme-frontend && npm run build --prefix gimme-frontend && npm ci --include=dev --prefix gimme-backend && npm run build --prefix gimme-backend",
+    "start": "npm start --prefix gimme-backend"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

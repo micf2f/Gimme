@@ -27,8 +27,17 @@ Requires Node.js 20+ and a MongoDB instance (local or Atlas).
 ```bash
 npm install
 cp .env.example .env     # then fill in the values
-npm run dev              # http://localhost:3000 (or your PORT)
+npm run dev              # API at http://localhost:3000/api (or your PORT)
 ```
+
+**One service:** the API lives under `/api`. With `FRONTEND_DIST` set, the same server also serves the built frontend (every other address gets the app's page), so app and API share one address and its cookies. That's how it runs in production; from the repo root:
+
+```bash
+npm run build            # installs and builds gimme-frontend, then gimme-backend
+npm start                # gimme-backend/dist/server.js (set FRONTEND_DIST=../gimme-frontend/dist)
+```
+
+Locally you usually run the two dev servers instead (`npm run dev` here and in `gimme-frontend`): Vite forwards `/api` to this server, so the browser sees one address there too.
 
 | Script | What it does |
 |---|---|
@@ -48,7 +57,8 @@ Validated on startup. The server exits with a list of problems if any are missin
 | `PORT` | no (5080) | HTTP port |
 | `TRUST_PROXY` | no (0) | Number of reverse proxies in front of the app: `0` locally, usually `1` on Render / Railway / behind Nginx. Needed so rate limiting sees real client IPs. Don't set it higher than the real number of proxies, or clients can fake their IP. |
 | `MONGODB_URI` | yes | MongoDB connection string |
-| `CLIENT_URL` | yes | Frontend origin. It's the only origin CORS allows, and it's used to build links in emails. |
+| `CLIENT_URL` | yes | The app's address, used to build links in emails (`http://localhost:5173` locally, the site's address in production). Also the only other origin CORS allows. |
+| `FRONTEND_DIST` | no | Built frontend to serve from this server (one service), relative to `gimme-backend`: `../gimme-frontend/dist`. Not set → API only. The server won't start if the folder has no `index.html`. |
 | `JWT_ACCESS_SECRET` | yes | ≥ 32 chars |
 | `JWT_REFRESH_SECRET` | yes | ≥ 32 chars |
 | `NODE_ENV` | no (`development`) | `production` makes cookies `Secure` (HTTPS only) |
@@ -58,7 +68,7 @@ Validated on startup. The server exits with a list of problems if any are missin
 | `SMTP_PORT` | no (587) | 465 = implicit TLS |
 | `SMTP_USER`, `SMTP_PASS` | no | SMTP credentials |
 | `BREVO_API_KEY` | no | Send through [Brevo](https://www.brevo.com)'s HTTPS API instead of SMTP (wins over `SMTP_HOST`). Use it where SMTP ports are blocked, e.g. **Render's free plan**. Restricted key with transactional email access is enough; `MAIL_FROM` must be a sender verified in Brevo. |
-| `PUBLIC_API_URL` | no | Public address of this backend. Brevo can't put a photo inside the email, so wish emails sent through it load the photo from `${PUBLIC_API_URL}/images/:id/email.jpg`. Not set → the theme symbol is shown instead. |
+| `PUBLIC_URL` | no | The app's public address, e.g. `https://your-app.onrender.com`. Brevo can't put a photo inside the email, so wish emails sent through it load the photo from `${PUBLIC_URL}/api/images/:id/email.jpg`. Not set → the theme symbol is shown instead. |
 
 ### Sending emails
 
@@ -94,10 +104,10 @@ Emails are always sent under the name `MAIL_FROM_NAME` ("Gimme"). A failed email
    ```
    MAIL_FROM=you@gmail.com            # the sender verified in step 2
    BREVO_API_KEY=xkeysib-…
-   PUBLIC_API_URL=https://your-app.onrender.com   # production only
+   PUBLIC_URL=https://your-app.onrender.com       # production only
    ```
 5. What guests see: Brevo replaces a Gmail sender with its own address, e.g. `Gimme <you@12345678.brevosend.com>`. This is expected; such emails pass the inbox checks and land in the inbox.
-6. Photos: Brevo can't attach a photo inside the email, so wish emails load it from `PUBLIC_API_URL/images/:id/email.jpg`. Without `PUBLIC_API_URL` (e.g. locally), they show the theme symbol. The "wish was removed" email always shows the symbol, because the photo is deleted with the wish.
+6. Photos: Brevo can't attach a photo inside the email, so wish emails load it from `PUBLIC_URL/api/images/:id/email.jpg`. Without `PUBLIC_URL` (e.g. locally), they show the theme symbol. The "wish was removed" email always shows the symbol, because the photo is deleted with the wish.
 7. To go back to SMTP, empty `BREVO_API_KEY=` and restart.
 
 **Own domain later (Resend or Brevo)**: with a domain, add it in the provider, create the DNS records it shows (DKIM, SPF, DMARC), wait for "Verified", then send from `no-reply@yourdomain`. The sender is no longer rewritten and delivery is the most reliable. Resend works over SMTP (`SMTP_HOST=smtp.resend.com`, `SMTP_PORT=465`, `SMTP_USER=resend`, `SMTP_PASS=` API key), so on Render's free plan it would need its HTTPS API added the same way as Brevo; with Brevo only `MAIL_FROM` changes.
@@ -133,8 +143,8 @@ npm run db:copy gimme gimme-dev                # one database into another; refu
 ```
 src/
   server.ts            entry: connect DB, run migrations, start listening; clean shutdown on SIGTERM / SIGINT
-  app.ts               express app: helmet, CORS, JSON (100 KB), cookies, routes, 404, error handler
-  config/              env.ts (validated env), db.ts, limits.ts (30 items, lengths, image sizes), themes.ts (theme ids)
+  app.ts               express app: helmet (+ CSP for the pages), CORS, JSON (100 KB), cookies, API under /api, frontend, 404, error handler
+  config/              env.ts (validated env), db.ts, frontend.ts (serving the built frontend), limits.ts (30 items, lengths, image sizes), themes.ts (theme ids)
   routes/              URL → middleware → controller
   controllers/         HTTP in/out only (status codes, cookies)
   services/            business logic, throws AppError
@@ -152,7 +162,7 @@ A request goes `route → validateBody → (requireUser) → controller → serv
 
 # API reference (for the frontend)
 
-Base URL: `http://localhost:3000` (dev). All bodies are JSON, except item create/edit with a photo file (multipart, see items).
+**Every path below is under `/api`**: `GET /share/:slug` means `GET /api/share/:slug` on the app's own address (`http://localhost:5173/api/…` through Vite in development, `http://localhost:3000/api/…` straight to the backend). All bodies are JSON, except item create/edit with a photo file (multipart, see items). `imagePath` values in item DTOs are under `/api` too: `/images/66f…` → `/api/images/66f…`.
 
 ## How auth works
 
@@ -161,7 +171,7 @@ Login state lives in **two httpOnly cookies** that the server sets and clears. J
 | Cookie | Lifetime | Sent to | Purpose |
 |---|---|---|---|
 | `gimme_access` | 15 min | every path | Proves who you are on protected endpoints |
-| `gimme_refresh` | 30 days | `/user/*` only | Gets a new access cookie when the old one expires |
+| `gimme_refresh` | 30 days | `/api/user/*` only | Gets a new access cookie when the old one expires |
 
 Both cookies are `HttpOnly` and `SameSite=Lax`, plus `Secure` in production.
 
@@ -425,7 +435,7 @@ type Wishlist = {
 }
 ```
 
-The guest share link is `${frontend origin}/share/${shareSlug}`; that page loads its data from `GET /share/:slug`.
+The guest share link is `${app address}/share/${shareSlug}` (a page); that page loads its data from `GET /api/share/:slug`.
 
 | Status | Body |
 |---|---|

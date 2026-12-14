@@ -20,7 +20,7 @@ export type ItemDto = {
   url: string | null
   /** Second link, added when the main one became locked by a reservation (see updateItem) */
   altUrl: string | null
-  /** Path on this API, e.g. `/images/66f…`; null = no photo (frontend shows the theme placeholder) */
+  /** Path under the API (/api), e.g. `/images/66f…`; null = no photo (frontend shows the theme placeholder) */
   imagePath: string | null
   /** Photo height / width (e.g. 1.25 = portrait); null when there's no photo */
   imageAspect: number | null

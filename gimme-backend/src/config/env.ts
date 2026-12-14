@@ -22,9 +22,12 @@ const envSchema = z.object({
   SMTP_PASS: z.string().optional(),
   // Brevo sends over HTTPS (hosts like Render's free plan block SMTP ports)
   BREVO_API_KEY: z.string().trim().optional(),
-  // Public address of this backend. Brevo can't put the wish photo inside the email, so it links to it here.
-  // Not set → emails sent through Brevo show the theme symbol instead of the photo.
-  PUBLIC_API_URL: z.string().trim().optional(),
+  // The app's public address (e.g. https://gimme.onrender.com). Brevo can't put the wish photo inside the
+  // email, so it links to <PUBLIC_URL>/api/images/…. Not set → emails sent through Brevo show the theme symbol.
+  PUBLIC_URL: z.string().trim().optional(),
+  // Built frontend to serve from this server (one service), relative to gimme-backend: ../gimme-frontend/dist.
+  // Not set → API only (local development uses the Vite dev server).
+  FRONTEND_DIST: z.string().trim().optional(),
 })
 
 const parsed = envSchema.safeParse(process.env)

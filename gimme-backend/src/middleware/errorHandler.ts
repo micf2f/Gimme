@@ -37,6 +37,14 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return
   }
 
+  // Express's own client errors, e.g. a missing file under /assets (express.static): keep their 4xx, not 500
+  if (typeof err?.status === 'number' && err.status >= 400 && err.status < 500) {
+    res.status(err.status).json(err.status === 404
+      ? { code: 'notFound', message: 'Not found' }
+      : { code: 'badRequest', message: 'Bad request' })
+    return
+  }
+
   if (err instanceof mongoose.Error.CastError) {
     res.status(404).json({ code: 'notFound', message: 'Not found' })
     return

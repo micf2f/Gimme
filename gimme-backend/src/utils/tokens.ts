@@ -16,7 +16,7 @@ const baseCookie: CookieOptions = {
 }
 
 // Refresh cookie is only sent to the endpoints that need it
-const REFRESH_COOKIE_PATH = '/user'
+const REFRESH_COOKIE_PATH = '/api/user'
 
 export const signAccessToken = (userId: string) =>
   jwt.sign({ sub: userId }, env.JWT_ACCESS_SECRET, { expiresIn: ACCESS_TTL_MS / 1000 })

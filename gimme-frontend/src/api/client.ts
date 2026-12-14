@@ -9,7 +9,8 @@
 import i18n from '../i18n/index.ts'
 import { apiErrorText } from '../i18n/messages.ts'
 
-export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+// Same address as the app: in production the backend serves both, in development Vite forwards /api to it
+export const API_URL = import.meta.env.VITE_API_URL ?? '/api'
 
 export type FieldErrors = Record<string, string[] | undefined>
 
