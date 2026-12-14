@@ -2,7 +2,7 @@ import type { Types } from 'mongoose'
 import { env } from '../config/env.js'
 import { RESERVATION_CONFIRM_TTL_MS, RESERVATIONS_PER_EMAIL } from '../config/limits.js'
 import { AppError } from '../errors/AppError.js'
-import { mailer, type MailMessage } from '../mail/mailer.js'
+import { emailPhotoUrl, mailer, type MailMessage } from '../mail/mailer.js'
 import { reservationCancelledOwnerEmail, wishReservedOwnerEmail } from '../mail/templates/ownerNotifications.js'
 import {
   confirmReservationEmail,
@@ -68,14 +68,13 @@ type EmailOwner = { nickname: string, theme?: ThemeId | null, language?: string 
 const wishForEmail = (
   item: Omit<EmailItem, 'imageId'>,
   owner: EmailOwner,
-  hasPhoto: boolean,
+  imageUrl: string | null,
 ) => ({
   title: item.title,
   ownerNickname: owner.nickname,
   theme: owner.theme ?? null,
   language: languageOf(owner.language),
-  // The photo travels inside the email: mail apps can't load it from a localhost / private API
-  imageUrl: hasPhoto ? `cid:${PHOTO_CID}` : null,
+  imageUrl,
   price: item.price ? formatPrice(item.price, languageOf(owner.language)) : null,
   url: item.url ?? null,
   altUrl: item.altUrl ?? null,
@@ -87,9 +86,15 @@ const loadWishEmail = async (
   item: EmailItem,
   owner: EmailOwner,
 ): Promise<WishEmail> => {
+  // Brevo can't send attached photos: the email links to the public JPEG copy instead
+  if (!mailer.inlineImages) {
+    const url = item.imageId ? emailPhotoUrl(String(item.imageId)) : null
+    return { wish: wishForEmail(item, owner, url), inlineImages: [] }
+  }
+  // The photo travels inside the email: mail apps can't load it from a localhost / private API
   const photo = await getEmailPhoto(item.imageId)
   return {
-    wish: wishForEmail(item, owner, Boolean(photo)),
+    wish: wishForEmail(item, owner, photo ? `cid:${PHOTO_CID}` : null),
     inlineImages: photo ? [{ cid: PHOTO_CID, filename: 'wish.jpg', contentType: 'image/jpeg', content: photo }] : [],
   }
 }
@@ -375,7 +380,9 @@ export const prepareGuestWishRemoved = async (item: EmailItem & Pick<ItemDoc, 'w
   try {
     const list = email ? await listLinkFor(item.wishlistId) : null
     if (!email || !list) return () => {}
-    const { wish, inlineImages } = await loadWishEmail(item, list.owner)
+    // A photo link would break: the photo is deleted with the wish, so link-only mailers show the theme symbol
+    const photoItem = mailer.inlineImages ? item : { ...item, imageId: null }
+    const { wish, inlineImages } = await loadWishEmail(photoItem, list.owner)
     const message = { to: email, ...wishRemovedEmail({ ...wish, wishlistLink: list.link }), inlineImages }
     return () => sendLater(() => message, 'wish removed')
   } catch (error) {

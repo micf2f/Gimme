@@ -18,7 +18,7 @@ The frontend lives in [`../gimme-frontend`](../gimme-frontend).
 - **MongoDB** + **Mongoose**
 - **zod** for request validation
 - **JWT** in httpOnly cookies, **bcrypt** for passwords
-- **nodemailer** for email (falls back to printing emails to the console in development)
+- **nodemailer** (SMTP) or the **Brevo** API for email (falls back to printing emails to the console in development)
 
 ## Getting started
 
@@ -53,9 +53,11 @@ Validated on startup. The server exits with a list of problems if any are missin
 | `NODE_ENV` | no (`development`) | `production` makes cookies `Secure` (HTTPS only) |
 | `MAIL_FROM` | no | Sender address, e.g. `no-reply@gimme.app` (a name in it is ignored). With Gmail use the account's own address or a verified alias; left as the placeholder, `SMTP_USER` is used |
 | `MAIL_FROM_NAME` | no | Sender name shown in inboxes, default `Gimme` |
-| `SMTP_HOST` | no | If empty, emails are **printed to the server console**. Handy in dev for copying reset links. |
+| `SMTP_HOST` | no | SMTP server (e.g. `smtp.gmail.com`). With neither `BREVO_API_KEY` nor `SMTP_HOST`, emails are **printed to the server console**. Handy in dev for copying reset links. |
 | `SMTP_PORT` | no (587) | 465 = implicit TLS |
 | `SMTP_USER`, `SMTP_PASS` | no | SMTP credentials |
+| `BREVO_API_KEY` | no | Send through [Brevo](https://www.brevo.com)'s HTTPS API instead of SMTP (wins over `SMTP_HOST`). Use it where SMTP ports are blocked, e.g. **Render's free plan**. Restricted key with transactional email access is enough; `MAIL_FROM` must be a sender verified in Brevo. |
+| `PUBLIC_API_URL` | no | Public address of this backend. Brevo can't put a photo inside the email, so wish emails sent through it load the photo from `${PUBLIC_API_URL}/images/:id/email.jpg`. Not set → the theme symbol is shown instead. |
 
 ## Project structure
 
@@ -71,7 +73,7 @@ src/
   validation/          zod schemas for request bodies
   middleware/          validateBody, itemBody (JSON or multipart + image), requireUser, errorHandler
   errors/AppError.ts   error with an HTTP status
-  mail/mailer.ts       SMTP or console mailer
+  mail/mailer.ts       Brevo, SMTP or console mailer
   utils/tokens.ts      JWT, random tokens, auth cookies
 ```
 
@@ -178,6 +180,7 @@ The password (or its hash) is never returned.
 | POST | `/reservations/cancel/info` | — | Read-only: which wish a cancel link is for (shown before the click) |
 | POST | `/reservations/cancel` | — | Cancel a reservation (token from the email) |
 | GET | `/images/:id` | — | Item photo (WebP) |
+| GET | `/images/:id/email.jpg` | — | Same photo as a small JPEG, for emails sent through Brevo |
 | GET | `/health` | — | Liveness check |
 
 ---
@@ -655,7 +658,16 @@ Public (guests will see photos too). Returns `image/webp` with `Cache-Control: i
 5. ✅ **Drag and drop:** the owner orders wishes by hand (`PUT /wishlist/me/items/order`); guests see the same order, new wishes go first
 6. ✅ **Translations:** English, Russian, Ukrainian: app, error codes (`errors.<code>` on the frontend) and every email, in the owner's language. Also done with it: a currency filter for guests, "get a new link" for guests whose confirm email got lost, per-theme pictures for wishes without a photo, and login / sign-up rate limits.
 7. ✅ **Migrations:** versioned database migrations with migrate-mongo, run automatically on server start (automated tests are postponed). Also done: reading the photo, name and price from a shop link
-8. **Release preparation:** production build and deploy setup (incl. splitting translations out of the main bundle)
+8. **Release preparation** (planned 2026-12-11):
+   1. Security and dependencies: update Mongoose (critical `mongodb` driver advisory), `npm audit` on both apps, `helmet` headers, JSON body size limit, clean shutdown on SIGTERM
+   2. Frontend bundle: load RU/UK translations on demand, split pages into separate files (705 KB → smaller)
+   3. One service in production: Express serves the built frontend (one address: no CORS / cross-site cookie problems), SPA fallback for `/share/…` and `/reservations/…`
+   4. Production settings: full `.env.example`, step-by-step deploy guide, note on in-memory rate-limit counters
+   5. Data: production database `gimme`, development gets its own `gimme-dev` copy; `mongodump` backup before each release
+   6. Share-link preview: "<nickname>'s wishlist" title and picture when a share link is pasted into a messenger
+   7. Big review of backend and frontend; remove unnecessary comments in code and README
+
+   Open questions: hosting (Render free / paid / VPS), domain, email (Gmail SMTP vs Resend / Brevo), dev / prod database split
 
 Ideas for later: an archive screen for gifted wishes, a holidays list, email verification on sign-up, changing email, several wishlists per user, item priority / quantity / categories.
 

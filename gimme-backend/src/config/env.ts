@@ -12,7 +12,7 @@ const envSchema = z.object({
   CLIENT_URL: z.string().min(1),
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_REFRESH_SECRET: z.string().min(32),
-  // Mail: without SMTP_HOST, emails are printed to the console (dev mode)
+  // Mail: BREVO_API_KEY → Brevo's HTTPS API; else SMTP_HOST → SMTP; else emails are printed to the console (dev mode)
   MAIL_FROM: z.string().default('Gimme <no-reply@gimme.local>'),
   // Every email is sent under this name, whatever name MAIL_FROM has (only its address is used)
   MAIL_FROM_NAME: z.string().trim().min(1).default('Gimme'),
@@ -20,6 +20,11 @@ const envSchema = z.object({
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
+  // Brevo sends over HTTPS (hosts like Render's free plan block SMTP ports)
+  BREVO_API_KEY: z.string().trim().optional(),
+  // Public address of this backend. Brevo can't put the wish photo inside the email, so it links to it here.
+  // Not set → emails sent through Brevo show the theme symbol instead of the photo.
+  PUBLIC_API_URL: z.string().trim().optional(),
 })
 
 const parsed = envSchema.safeParse(process.env)
