@@ -49,6 +49,8 @@ All fonts must support Cyrillic (Ukrainian/Russian) as well as Latin: check a ne
 
 Header logo: the favicon (`public/favicon.svg`) before the word "Gimme!", the same in every theme (user's choice); only the word is styled per theme.
 
+Share-link previews (og:image) are drawn by the backend from these themes: after changing a theme's colours, corners, title font, page pattern (`.app-bg`), photo-less picture or `public/favicon.svg`, run `npm run og:sync` in `../gimme-backend`.
+
 Pictures for wishes without a photo (user's picks): one SVG per theme as `[data-theme] .placeholder-art` data URIs in index.css between `placeholder-art:start/end` markers. A gift box in the theme's style for Minimalistic (black lines, gold ribbon), Confetti (cartoon + confetti), Midnight (slate box, moon, stars), Burgundy (gold lines, sparkles); the theme's motif for Cloudy (sun + clouds), Rose (hearts), Matcha (sprig), Neon (synthwave sun over a grid); Kitty = her real head peeking over a beige box (pink ribbon, white paws on the rim). Reserved: picture and tile turn grey. Every new theme needs one.
 
 Rules:

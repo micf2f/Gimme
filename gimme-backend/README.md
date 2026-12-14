@@ -68,7 +68,7 @@ Validated on startup. The server exits with a list of problems if any are missin
 | `SMTP_PORT` | no (587) | 465 = implicit TLS |
 | `SMTP_USER`, `SMTP_PASS` | no | SMTP credentials |
 | `BREVO_API_KEY` | no | Send through [Brevo](https://www.brevo.com)'s HTTPS API instead of SMTP (wins over `SMTP_HOST`). Use it where SMTP ports are blocked, e.g. **Render's free plan**. Restricted key with transactional email access is enough; `MAIL_FROM` must be a sender verified in Brevo. |
-| `PUBLIC_URL` | no | The app's public address, e.g. `https://your-app.onrender.com`. Brevo can't put a photo inside the email, so wish emails sent through it load the photo from `${PUBLIC_URL}/api/images/:id/email.jpg`. Not set → the theme symbol is shown instead. |
+| `PUBLIC_URL` | no | The app's public address, e.g. `https://your-app.onrender.com`. Brevo can't put a photo inside the email, so wish emails sent through it load the photo from `${PUBLIC_URL}/api/images/:id/email.jpg`. Not set → the theme symbol is shown instead. Also the address in share-link previews (`og:image`); not set → taken from the request. |
 
 ### Sending emails
 
@@ -153,6 +153,7 @@ src/
   middleware/          validateBody, itemBody (JSON or multipart + image), requireUser, errorHandler
   errors/AppError.ts   error with an HTTP status
   mail/mailer.ts       Brevo, SMTP or console mailer
+  og/                  share-link preview picture (shareCard.ts) + theme art copied from the frontend (npm run og:sync)
   utils/tokens.ts      JWT, random tokens, auth cookies
 ```
 
@@ -254,6 +255,7 @@ The password (or its hash) is never returned.
 | PATCH | `/wishlist/me/items/:itemId` | ✅ | Edit item / change or remove photo |
 | DELETE | `/wishlist/me/items/:itemId` | ✅ | Delete item (a reserved one needs a reason) |
 | GET | `/share/:slug` | — | Guest view of a wishlist (by share link) |
+| GET | `/share/:slug/preview.jpg` | — | The link's preview picture for messengers (JPEG 1200×630) |
 | POST | `/share/:slug/items/:itemId/reservation` | — | Guest asks to reserve a wish → "confirm" email |
 | POST | `/reservations/confirm` | — | Confirm a reservation (token from the email) |
 | POST | `/reservations/cancel/info` | — | Read-only: which wish a cancel link is for (shown before the click) |
@@ -436,6 +438,8 @@ type Wishlist = {
 ```
 
 The guest share link is `${app address}/share/${shareSlug}` (a page); that page loads its data from `GET /api/share/:slug`.
+
+**Link previews** (Telegram, Viber, WhatsApp, Facebook…): when this server serves the frontend, the `/share/:slug` page comes with `og:title` "<nickname>’s wishlist" and `og:image` = `GET /api/share/:slug/preview.jpg?v=…`, a 1200×630 JPEG in the owner's theme (colours, page pattern, title font, the theme's gift picture) with the Gimme logo, the title and an "Open the list" button in the owner's language. `v` changes with the nickname, theme or language, so messengers pick up a new picture (the picture is cached for a day). Theme colours, patterns and pictures are copied from `gimme-frontend/src/index.css` into `src/og/themeArt.generated.ts`: run `npm run og:sync` after changing them there. Fonts come from `@fontsource` packages (Latin + Cyrillic); letters none of them has (emoji) are left out of the picture. In development the Vite page has no preview tags.
 
 | Status | Body |
 |---|---|

@@ -1,7 +1,7 @@
 import express from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { requestReservation } from '../controllers/reservationController.js'
-import { getSharedWishlist } from '../controllers/shareController.js'
+import { getSharedWishlist, getSharePreviewImage } from '../controllers/shareController.js'
 import { tooManyRequests } from '../middleware/errorHandler.js'
 import { optionalUser } from '../middleware/optionalUser.js'
 import { validateBody } from '../middleware/validate.js'
@@ -29,6 +29,8 @@ const reserveLimiter = rateLimit({
 
 // Public: guests reach a wishlist only through its share link
 router.get('/:slug', shareLimiter, getSharedWishlist)
+// The picture messengers show for the link (og:image on the /share/:slug page, see config/frontend.ts)
+router.get('/:slug/preview.jpg', shareLimiter, getSharePreviewImage)
 // Guest asks to reserve a wish → "confirm" email (optionalUser: a logged-in owner is refused)
 router.post('/:slug/items/:itemId/reservation', reserveLimiter, optionalUser, validateBody(reserveSchema), requestReservation)
 

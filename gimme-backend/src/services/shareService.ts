@@ -34,6 +34,16 @@ export const findWishlistBySlug = async (slug: string) => {
   return wishlist
 }
 
+/** What the share link's preview picture shows (og:image): the owner's nickname, theme and language, no wishes */
+export const getSharePreview = async (slug: string) => {
+  const wishlist = await findWishlistBySlug(slug)
+  const owner = await User.findById(wishlist.ownerId).select('nickname theme language').lean()
+  if (!owner) {
+    throw notFound()
+  }
+  return { nickname: owner.nickname, theme: owner.theme ?? DEFAULT_THEME, language: languageOf(owner.language) }
+}
+
 /** Public, read-only view of a wishlist by its share link */
 export const getSharedWishlist = async (slug: string): Promise<SharedWishlistDto> => {
   const wishlist = await findWishlistBySlug(slug)
