@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
 import ErrorBoundary from '../components/ErrorBoundary.tsx'
 import Header from '../components/Header.tsx'
 import { Outlet, useLocation } from 'react-router'
@@ -29,7 +29,10 @@ export default function Layout() {
       <main className={`${containerClass} flex-1 py-4 sm:py-6 lg:py-10`}>
         {/* A crashing page shows the themed 500 page; key resets it when the route changes */}
         <ErrorBoundary key={pathname}>
-          <Outlet />
+          {/* While a page's code downloads (first visit only) the header stays and the page area is empty */}
+          <Suspense>
+            <Outlet />
+          </Suspense>
         </ErrorBoundary>
       </main>
     </div>

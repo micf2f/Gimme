@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import i18n, { LANGUAGE_KEY, storedLanguage } from '../i18n/index.ts'
+import { LANGUAGE_KEY, storedLanguage, switchLanguage } from '../i18n/index.ts'
 import type { LanguageId } from '../i18n/languages.ts'
 import { SettingsContext } from './settingsContext.ts'
 import { getTheme, themeIds, viewIds, type ThemeId, type ViewId } from './themes.ts'
@@ -41,7 +41,8 @@ export default function AppSettingsProvider({ children }: { children: ReactNode 
 
   useEffect(() => {
     document.documentElement.lang = language
-    void i18n.changeLanguage(language)
+    // The old language stays on screen for the moment the new one's texts take to download (first time only)
+    void switchLanguage(language)
   }, [language])
 
   // Only the visitor's own choices are remembered, never a shared page's theme or language

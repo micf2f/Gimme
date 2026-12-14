@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   ArrowRightStartOnRectangleIcon,
@@ -15,9 +15,11 @@ import { isLanguage, languageIds } from '../../i18n/languages.ts'
 import { useAppSettings } from '../../theme/settingsContext.ts'
 import { useCopyToClipboard } from '../../utils/useCopyToClipboard.ts'
 import { useDismiss } from '../../utils/useDismiss.ts'
-import DeleteAccountDialog from './DeleteAccountDialog.tsx'
-import EditNicknameDialog from './EditNicknameDialog.tsx'
 import NotificationsToggle from './NotificationsToggle.tsx'
+
+// Form dialogs carry the form libraries: downloaded only when one is opened, not with the header
+const DeleteAccountDialog = lazy(() => import('./DeleteAccountDialog.tsx'))
+const EditNicknameDialog = lazy(() => import('./EditNicknameDialog.tsx'))
 
 type Dialog = 'nickname' | 'delete' | null
 
@@ -182,8 +184,10 @@ export default function AccountMenu() {
         </div>
       )}
 
-      {dialog === 'nickname' && <EditNicknameDialog onClose={closeDialog} />}
-      {dialog === 'delete' && <DeleteAccountDialog onClose={closeDialog} />}
+      <Suspense>
+        {dialog === 'nickname' && <EditNicknameDialog onClose={closeDialog} />}
+        {dialog === 'delete' && <DeleteAccountDialog onClose={closeDialog} />}
+      </Suspense>
     </div>
   )
 }

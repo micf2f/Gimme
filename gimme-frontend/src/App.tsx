@@ -1,16 +1,20 @@
+import { lazy } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router'
 import { GuestOnly, RequireAuth } from './auth/guards.tsx'
 import Layout from './routes/Layout.tsx'
-import WishList from './routes/WishList.tsx'
-import Preview from './routes/Preview.tsx'
-import Login from './routes/Login.tsx'
-import Register from './routes/Register.tsx'
-import ForgotPassword from './routes/ForgotPassword.tsx'
-import ResetPassword from './routes/ResetPassword.tsx'
-import VerifyEmail from './routes/VerifyEmail.tsx'
 import ErrorPage from './routes/ErrorPage.tsx'
-import SharedWishList from './routes/SharedWishList.tsx'
-import { CancelReservation, ConfirmReservation } from './routes/ReservationLink.tsx'
+
+// Each page is its own download, fetched when it's first opened (Layout shows the header meanwhile)
+const WishList = lazy(() => import('./routes/WishList.tsx'))
+const Preview = lazy(() => import('./routes/Preview.tsx'))
+const Login = lazy(() => import('./routes/Login.tsx'))
+const Register = lazy(() => import('./routes/Register.tsx'))
+const ForgotPassword = lazy(() => import('./routes/ForgotPassword.tsx'))
+const ResetPassword = lazy(() => import('./routes/ResetPassword.tsx'))
+const VerifyEmail = lazy(() => import('./routes/VerifyEmail.tsx'))
+const SharedWishList = lazy(() => import('./routes/SharedWishList.tsx'))
+const ConfirmReservation = lazy(() => import('./routes/ReservationLink.tsx').then(m => ({ default: m.ConfirmReservation })))
+const CancelReservation = lazy(() => import('./routes/ReservationLink.tsx').then(m => ({ default: m.CancelReservation })))
 
 function App() {
   return (
