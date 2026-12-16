@@ -76,7 +76,7 @@ type LoadedFonts = {
 }
 let fonts: LoadedFonts | null = null
 
-const loadFonts = (): LoadedFonts => {
+export const loadFonts = (): LoadedFonts => {
   if (fonts) return fonts
   const require = createRequire(import.meta.url)
   const forSatori: Font[] = []
@@ -168,7 +168,27 @@ const svgBase64 = (svg: string) => `data:image/svg+xml;base64,${Buffer.from(svg)
 // "data:image/svg+xml,%3Csvg…" (as in index.css) → base64, which every renderer reads
 const toBase64 = (dataUrl: string) => svgBase64(decodeURIComponent(dataUrl.slice(dataUrl.indexOf(',') + 1)))
 
-/** The page behind the card: colour, the theme's tiled pattern, gradients like .app-bg */
+// The picture box's shadow (0 18px 50px, 12% black). A big blur is slow to draw (seconds on a small server), so
+// it's drawn once per corner radius at a quarter size and scaled up: a blur looks the same scaled.
+const SHADOW_SCALE = 4
+const SHADOW_BLUR = 25
+const SHADOW_PAD = SHADOW_BLUR * 3
+const shadows = new Map<number, string>()
+
+const artBoxShadow = (radius: number) => {
+  const size = ART_BOX + 2 * SHADOW_PAD
+  let png = shadows.get(radius)
+  if (!png) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size / SHADOW_SCALE}" height="${size / SHADOW_SCALE}">`
+      + `<filter id="blur" filterUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><feGaussianBlur stdDeviation="${SHADOW_BLUR / SHADOW_SCALE}"/></filter>`
+      + `<rect x="${SHADOW_PAD / SHADOW_SCALE}" y="${SHADOW_PAD / SHADOW_SCALE}" width="${ART_BOX / SHADOW_SCALE}" height="${ART_BOX / SHADOW_SCALE}" rx="${radius / SHADOW_SCALE}" fill-opacity="0.12" filter="url(#blur)"/></svg>`
+    png = `data:image/png;base64,${new Resvg(svg).render().asPng().toString('base64')}`
+    shadows.set(radius, png)
+  }
+  return `<image href="${png}" x="${PADDING_X - SHADOW_PAD}" y="${(CARD_HEIGHT - ART_BOX) / 2 + 18 - SHADOW_PAD}" width="${size}" height="${size}"/>`
+}
+
+/** The page behind the card: colour, the theme's tiled pattern, gradients like .app-bg, the picture box's shadow */
 const backgroundSvg = (theme: ThemeId) => {
   const { tokens, pattern } = themeArt[theme]
   const defs: string[] = []
@@ -191,6 +211,7 @@ const backgroundSvg = (theme: ThemeId) => {
       + '<stop offset="0" stop-color="rgb(122,22,52)" stop-opacity=".55"/><stop offset=".65" stop-color="rgb(122,22,52)" stop-opacity="0"/></radialGradient>')
     layers.push(`<rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#glow)"/>`)
   }
+  layers.push(artBoxShadow(parseFloat(tokens.radiusCard)))
   return `<defs>${defs.join('')}</defs>${layers.join('')}`
 }
 
@@ -228,7 +249,6 @@ const foreground = (nickname: string, theme: ThemeId, language: LanguageId) => {
       backgroundColor: tokens.surface,
       border: `2px solid ${tokens.border}`,
       borderRadius: tokens.radiusCard,
-      boxShadow: '0 18px 50px rgba(0, 0, 0, 0.12)',
     }, el('img', { width: 300, height: 300, objectFit: 'contain' }, undefined, { src: toBase64(picture), width: 300, height: 300 })),
     el('div', { width: TEXT_WIDTH, display: 'flex', flexDirection: 'column', gap: 22 }, [
       el('div', { display: 'flex', alignItems: 'center', gap: 14, fontFamily: fontStack(family), fontWeight: 400, fontSize: 34, color: titleColor }, [

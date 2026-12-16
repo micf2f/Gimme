@@ -136,16 +136,16 @@ export const requestReservation = async (slug: string, itemId: string, email: st
   if (!item) {
     throw goneError()
   }
-  // A logged-in owner. Their email is only checked on confirm, so this answer never tells whose email it is.
-  if (viewerId && wishlist.ownerId.equals(viewerId)) {
+  const owner = await User.findById(wishlist.ownerId).select('email nickname theme language').lean()
+  if (!owner) {
+    throw wishlistNotFound()
+  }
+  // Logged in as the owner, or the owner's email typed (user's choice: no confirm email to themselves)
+  if ((viewerId && wishlist.ownerId.equals(viewerId)) || owner.email === email) {
     throw ownListError()
   }
   if (item.reservation) {
     throw takenError()
-  }
-  const owner = await User.findById(wishlist.ownerId).select('nickname theme language').lean()
-  if (!owner) {
-    throw wishlistNotFound()
   }
 
   // Only the newest link per guest and wish works

@@ -3,6 +3,7 @@ import { env } from './config/env.js'
 import app from './app.js'
 import { connectDB, disconnectDB } from './config/db.js'
 import { runMigrations } from './config/migrations.js'
+import { loadFonts } from './og/shareCard.js'
 
 const SHUTDOWN_TIMEOUT_MS = 10_000
 
@@ -35,6 +36,8 @@ const startServer = async () => {
     await runMigrations()
     const server = app.listen(env.PORT, () => {
       console.log(`Server running on port ${env.PORT}`)
+      // Messengers give up on a slow link picture: the first one shouldn't wait for the fonts
+      loadFonts()
     })
     stopOnSignals(server)
   } catch (error) {

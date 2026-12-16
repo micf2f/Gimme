@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import express, { type Express, type Request } from 'express'
 import { AppError } from '../errors/AppError.js'
-import { CARD_HEIGHT, CARD_WIDTH, shareCardVersion } from '../og/shareCard.js'
+import { CARD_HEIGHT, CARD_WIDTH, shareCardJpeg, shareCardVersion } from '../og/shareCard.js'
 import { getSharePreview } from '../services/shareService.js'
 import { escapeHtml } from '../utils/html.js'
 import { env } from './env.js'
@@ -46,6 +46,8 @@ const sharePage = async (indexHtml: string, req: Request) => {
     if (!(err instanceof AppError)) console.error('Share page preview:', err)
     return indexHtml
   }
+  // The messenger asks for the picture right after this page: start drawing it now
+  void shareCardJpeg(preview.nickname, preview.theme, preview.language)
   const origin = env.PUBLIC_URL ?? `${req.protocol}://${req.get('host')}`
   const pageUrl = `${origin}/share/${encodeURIComponent(slug)}`
   const imageUrl = `${origin}/api/share/${encodeURIComponent(slug)}/preview.jpg?v=${shareCardVersion(preview.nickname, preview.theme, preview.language)}`

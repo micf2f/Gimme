@@ -21,6 +21,14 @@ const envSchema = z.object({
   PUBLIC_URL: z.string().trim().optional().transform(url => url?.replace(/\/+$/, '') || undefined),
   // Built frontend to serve (one service), relative to gimme-backend; not set = API only
   FRONTEND_DIST: z.string().trim().optional(),
+}).superRefine((env, ctx) => {
+  // Email links and link previews must lead to the live site, never to a developer's machine
+  if (env.NODE_ENV !== 'production') return
+  for (const key of ['CLIENT_URL', 'PUBLIC_URL'] as const) {
+    if (!env[key]?.startsWith('https://')) {
+      ctx.addIssue({ code: 'custom', path: [key], message: 'In production: the site’s https:// address' })
+    }
+  }
 })
 
 const parsed = envSchema.safeParse(process.env)

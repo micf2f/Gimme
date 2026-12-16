@@ -2,6 +2,7 @@ import type { Request, Response } from 'express'
 import { currentUserId } from '../middleware/requireUser.js'
 import * as itemService from '../services/itemService.js'
 import { previewLink } from '../services/linkPreviewService.js'
+import { personsCountry } from '../utils/country.js'
 
 const itemId = (req: Request) => String(req.params.itemId)
 
@@ -27,5 +28,5 @@ export const deleteItem = async (req: Request, res: Response) => {
 }
 
 export const linkPreview = async (req: Request, res: Response) => {
-  res.json({ data: await previewLink(req.body.url) })
+  res.json({ data: await previewLink(req.body.url, personsCountry(req, req.body.timeZone)) })
 }

@@ -58,6 +58,8 @@ export const reorderItemsSchema = z.object({
 
 export const linkPreviewSchema = z.object({
   url: webUrl.pipe(z.string('linkInvalid')),
+  // The device's time zone ("Europe/Kyiv"): the person's country when the request doesn't tell it
+  timeZone: z.string().max(64).optional(),
 })
 
 export type CreateItemInput = z.infer<typeof createItemSchema>

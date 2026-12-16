@@ -55,7 +55,7 @@ Validated on startup. The server exits with a list of problems if any are missin
 | `PORT` | no (5080) | HTTP port |
 | `TRUST_PROXY` | no (0) | Number of reverse proxies in front of the app: `0` locally, usually `1` on Render / Railway / behind Nginx. Needed so rate limiting sees real client IPs. Don't set it higher than the real number of proxies, or clients can fake their IP. |
 | `MONGODB_URI` | yes | MongoDB connection string |
-| `CLIENT_URL` | yes | The app's address, used to build links in emails (`http://localhost:5173` locally, the site's address in production). Also the only other origin CORS allows. |
+| `CLIENT_URL` | yes | The app's address, used to build links in emails (`http://localhost:5173` locally, the site's address in production). Also the only other origin CORS allows. With `NODE_ENV=production` it must be an `https://` address or the server won't start. |
 | `FRONTEND_DIST` | no | Built frontend to serve from this server (one service), relative to `gimme-backend`: `../gimme-frontend/dist`. Not set → API only. The server won't start if the folder has no `index.html`. |
 | `JWT_ACCESS_SECRET` | yes | ≥ 32 chars |
 | `NODE_ENV` | no (`development`) | `production` makes cookies `Secure` (HTTPS only) |
@@ -65,7 +65,7 @@ Validated on startup. The server exits with a list of problems if any are missin
 | `SMTP_PORT` | no (587) | 465 = implicit TLS |
 | `SMTP_USER`, `SMTP_PASS` | no | SMTP credentials |
 | `BREVO_API_KEY` | no | Send through [Brevo](https://www.brevo.com)'s HTTPS API instead of SMTP (wins over `SMTP_HOST`). Use it where SMTP ports are blocked, e.g. **Render's free plan**. Restricted key with transactional email access is enough; `MAIL_FROM` must be a sender verified in Brevo. |
-| `PUBLIC_URL` | no | The app's public address, e.g. `https://your-app.onrender.com`. Brevo can't put a photo inside the email, so wish emails sent through it load the photo from `${PUBLIC_URL}/api/images/:id/email.jpg`. Not set → the theme symbol is shown instead. Also the address in share-link previews (`og:image`); not set → taken from the request. |
+| `PUBLIC_URL` | in production | The app's public address, e.g. `https://your-app.onrender.com`. Brevo can't put a photo inside the email, so wish emails sent through it load the photo from `${PUBLIC_URL}/api/images/:id/email.jpg`. Not set → the theme symbol is shown instead. Also the address in share-link previews (`og:image`); not set → taken from the request. Required (`https://`) with `NODE_ENV=production`. |
 
 ### Sending emails
 
@@ -511,7 +511,7 @@ In the owner's order (drag-and-drop). A new wish always comes first.
 
 ### `POST /wishlist/me/items/link-preview` 🔒 — read a shop page
 
-The wish form calls it when a shop link is pasted into **Link**, to fill in what's still empty. Body: `{ "url": "https://shop.com/kettle" }`.
+The wish form calls it when a shop link is pasted into **Link**, to fill in what's still empty. Body: `{ "url": "https://shop.com/kettle", "timeZone": "Europe/Kyiv" }` (`timeZone` optional).
 
 The server opens the page (same safety rules as photo links: http(s) only, no private addresses, ≤ 3 redirects, 10 s, reads at most 2 MB) and answers with what the page tells link previews. Each field may be `null`:
 
@@ -524,6 +524,8 @@ The server opens the page (same safety rules as photo links: http(s) only, no pr
 - `price`: `product:price:*` / `og:price:*` → JSON-LD `offers` → `itemprop="price"`; only a known currency and an amount above 0.
 
 When the link points to one version of a product (Shopify's `?variant=…`, a colour or size), that version's price, photo and name are used, not the page's default.
+
+The price comes in the currency the person sees on that page. Shopify stores price by the visitor's country, and the server is somewhere else, so when a Shopify page assumed another country it is read again with `?country=XX`. The person's country: Cloudflare's `CF-IPCountry` header (Render runs behind Cloudflare), else the optional `timeZone` in the body (`"Europe/Kyiv"` → UA; the app sends the device's).
 
 Pages that block bots, captchas, timeouts and home pages give all `null` (still 200). 30 per 15 min per account → 429.
 
@@ -638,11 +640,11 @@ The response has `Cache-Control: no-store` (reservations change). Rate-limited: 
 3. The link opens the frontend page `/reservations/confirm?token=…`, which sends `POST /reservations/confirm`. (POST, not a GET link: mail scanners open links in emails.)
 4. On success the guest gets a **"Reserved for you"** email with a **Cancel reservation** button → `/reservations/cancel?token=…` page → `POST /reservations/cancel`. The cancel link never expires and works once.
 
-Rules: max **3** reservations per email per wishlist (emails are compared trimmed + lowercase). Nobody ever sees who reserved (`isReserved` only). The owner can't reserve their own wishes: refused when logged in (403 at request) and when the email is the owner's (403 at confirm, so the request never reveals whose email it is). If the owner deletes their account, every guest with a reservation gets one **"This wishlist was deleted"** email listing their wishes. A wish with pending requests that the owner removes can't be confirmed any more.
+Rules: max **3** reservations per email per wishlist (emails are compared trimmed + lowercase). Nobody ever sees who reserved (`isReserved` only). The owner can't reserve their own wishes: refused when logged in or when the email is the owner's (403 at request, checked again at confirm). If the owner deletes their account, every guest with a reservation gets one **"This wishlist was deleted"** email listing their wishes. A wish with pending requests that the owner removes can't be confirmed any more.
 
 ### `POST /share/:slug/items/:itemId/reservation`
 
-Public. If the guest is logged in as the list's owner, it's refused.
+Public. Refused if the guest is logged in as the list's owner or types the owner's email.
 
 ```json
 { "email": "friend@mail.com" }
@@ -652,7 +654,7 @@ Public. If the guest is logged in as the list's owner, it's refused.
 |---|---|
 | **202** | `{ "message": "Check your email to confirm the reservation" }` |
 | 400 | Validation failed (`email`) |
-| 403 | `"You can’t reserve wishes from your own list"` (logged-in owner) |
+| 403 | `"You can’t reserve wishes from your own list"` (logged-in owner or the owner's email) |
 | 404 | `"Wishlist not found"` / `"This wish is no longer on the list"` |
 | 409 | `"Someone has already reserved this wish"` |
 | 429 | `"Too many reservation requests, try again later"` (10 / hour / IP, each request sends an email) |
