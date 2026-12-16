@@ -86,8 +86,12 @@ export const itemsApi = {
   reorder: (ids: string[]) =>
     request<{ items: Item[], limit: number }>('/wishlist/me/items/order', { method: 'PUT', body: { ids }, auth: true }),
   /** Reads the photo, name and price from a shop page. Never fails because of the page: all null instead. */
-  linkPreview: (url: string) =>
-    request<LinkPreview>('/wishlist/me/items/link-preview', { method: 'POST', body: { url }, auth: true }),
+  /** The time zone lets the server read shops that price by country as this person sees them */
+  linkPreview: (url: string) => request<LinkPreview>('/wishlist/me/items/link-preview', {
+    method: 'POST',
+    body: { url, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+    auth: true,
+  }),
   /**
    * A reserved wish needs a reason (409 without one): `gifted` moves it to the archive (no email),
    * `changed_mind` deletes it and emails the guest. A free wish needs none.

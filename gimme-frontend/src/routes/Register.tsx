@@ -16,6 +16,25 @@ import TextLink from '../components/ui/TextLink.tsx'
 import { useAppSettings } from '../theme/settingsContext.ts'
 import { themes } from '../theme/themes.ts'
 
+/** A point on the 32×32 circle's edge, clockwise from the top */
+const edge = (deg: number) => {
+  const rad = ((deg - 90) * Math.PI) / 180
+  return `${(16 + 16 * Math.cos(rad)).toFixed(3)} ${(16 + 16 * Math.sin(rad)).toFixed(3)}`
+}
+const slice = (from: number, to: number) => `M16 16L${edge(from)}A16 16 0 0 1 ${edge(to)}Z`
+
+/** Three crisp slices in SVG (a CSS conic-gradient draws jagged edges) and a light outline for white slices */
+function ThemeSwatch({ swatch: [first, second, third] }: { swatch: readonly [string, string, string] }) {
+  return (
+    <svg viewBox='0 0 32 32' className='absolute inset-0 size-full' aria-hidden='true'>
+      <circle cx='16' cy='16' r='16' fill={first} />
+      <path d={slice(120, 240)} fill={second} />
+      <path d={slice(240, 360)} fill={third} />
+      <circle cx='16' cy='16' r='15.5' fill='none' stroke='rgb(0 0 0 / 0.1)' />
+    </svg>
+  )
+}
+
 /** Each circle shows the theme's three colours; a pick restyles the page at once and goes with the sign-up */
 function ThemeCircles() {
   const { t } = useTranslation()
@@ -43,13 +62,13 @@ function ThemeCircles() {
               aria-label={t(`themes.${id}`)}
               title={t(`themes.${id}`)}
               onClick={() => setTheme(id)}
-              className={`relative flex size-8 cursor-pointer items-center justify-center rounded-full border border-black/15 transition-transform hover:scale-110 ${
+              className={`relative flex size-8 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-110 ${
                 active ? 'ring-2 ring-accent ring-offset-2 ring-offset-surface burgundy:ring-gold' : ''
               }`}
-              style={{ background: `conic-gradient(${swatch[0]} 0 120deg, ${swatch[1]} 120deg 240deg, ${swatch[2]} 240deg 360deg)` }}
             >
+              <ThemeSwatch swatch={swatch} />
               {active && (
-                <span className='flex size-4 items-center justify-center rounded-full bg-black/55'>
+                <span className='relative flex size-4 items-center justify-center rounded-full bg-black/55'>
                   <CheckIcon className='size-3 text-white' aria-hidden='true' />
                 </span>
               )}

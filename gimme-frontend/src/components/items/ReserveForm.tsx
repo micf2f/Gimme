@@ -6,6 +6,7 @@ import { EnvelopeIcon } from '@heroicons/react/24/solid'
 import { ApiError } from '../../api/client.ts'
 import { formatPrice, type Item } from '../../api/items.ts'
 import { reservationsApi } from '../../api/reservations.ts'
+import { useAuth } from '../../auth/authContext.ts'
 import { emailSchema, type EmailValues } from '../../auth/schemas.ts'
 import { applyServerError, errorMessages, formOptions } from '../../forms/formHelpers.ts'
 import Button from '../ui/Button.tsx'
@@ -71,11 +72,13 @@ export default function ReserveForm({ slug, item, onBack, onClose, onStale }: Pr
   const { t } = useTranslation()
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [sentLinks] = useState(readSentLinks)
+  const { user } = useAuth()
 
   const { register, handleSubmit, setError, control, formState: { errors, isSubmitting } } = useForm({
     ...formOptions,
     resolver: zodResolver(emailSchema),
-    defaultValues: { email: readStored(EMAIL_KEY) ?? '' } satisfies EmailValues,
+    // Logged in: the account's email (user's choice), else the one this device remembers
+    defaultValues: { email: user?.email ?? readStored(EMAIL_KEY) ?? '' } satisfies EmailValues,
   })
 
   const sentBefore = sentKey(item.id, useWatch({ control, name: 'email' })) in sentLinks
